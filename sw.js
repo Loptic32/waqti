@@ -1,6 +1,6 @@
 /* التشغيل بدون إنترنت. مع كل تحديث للملفات يتغير رقم V (tests/files.mjs يتأكد من القائمة).
    الملفات تنحفظ مرتين: Cache وIndexedDB، لأن بعض البرامج الثانية بنفس الموقع تمسح كل الـCache لما تتحدث. */
-const V = 'waqti-5';
+const V = 'waqti-6';
 const CORE = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'manifest-ios.webmanifest', 'js/boot.js', 'js/app.js', 'js/util.js', 'js/data.js', 'js/hijri.js', 'js/store.js', 'js/pray.js', 'js/money.js', 'js/line.js', 'js/exams.js', 'js/goals.js', 'js/ui.js', 'js/forms.js', 'js/voice.js', 'js/backup.js', 'js/alerts.js', 'js/update.js', 'js/config.js', 'js/pages/today.js', 'js/pages/week.js', 'js/pages/month.js', 'js/pages/subjects.js', 'js/pages/exam.js', 'js/pages/goals.js', 'js/pages/settings.js', 'js/pages/start.js', 'understand/hear.js', 'understand/understand.js', 'understand/timelog.js', 'understand/exam.js',
   ...['readex-ar', 'readex-la', 'rubik-ar', 'rubik-la', ...[400, 500, 600, 700].flatMap(w => ['plex-ar-' + w, 'plex-la-' + w])].map(f => `fonts/${f}.woff2`), 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 const n3 = n => String(n).padStart(3, '0'), n2 = n => String(n).padStart(2, '0'), R = (n, f) => Array.from({length: n}, (_, i) => f(i)), TIMES = ['fajr', 'duhr', 'asr', 'maghrib', 'night'];

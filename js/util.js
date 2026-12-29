@@ -53,7 +53,9 @@ export const hrs = m => { const v = Math.round(m / 30) / 2; return v % 1 ? v.toF
 export const kd = f => (f / 1000).toLocaleString('en-US', {minimumFractionDigits: 3, maximumFractionDigits: 3});
 export const kdS = f => { const v = f / 1000; return v % 1 ? v.toFixed(3).replace(/0+$/, '') : v.toLocaleString('en-US'); };
 export const latin = s => String(s ?? '').replace(/[٠-٩]/g, c => c.charCodeAt(0) - 1632).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 1776).replace(/[٫]/g, '.');
-export const parseKd = s => { const v = parseFloat(latin(s).replace(/,/g, '.').replace(/[^\d.]/g, '')); return v > 0 && v < 1e6 ? Math.round(v * 1000) : 0; };
+/* 1,250.500 فيها فاصلتين: الأخيرة للفلوس، واللي قبلها للألوف. و3,250 بروحها يعني 3 دنانير و250 فلس. نفسها بـunderstand.js وبـ«مصاريفي» */
+const thou = s => s.replace(/[\d.,٫،]+/g, x => /^\d{1,3}([.,٫،]\d{3})+[.,٫،]\d+$/.test(x) ? x.replace(/[.,٫،](?=.*[.,٫،])/g, '') : x);
+export const parseKd = s => { const v = parseFloat(thou(latin(s)).replace(/[,،]/g, '.').replace(/[^\d.]/g, '')); return v > 0 && v < 1e6 ? Math.round(v * 1000) : 0; };
 export const norm = s => latin(s).replace(/[\u064B-\u0652ـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[،,.؟!:«»"]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
 /* قطع الأوقات: جمع بدون تكرار، والباجي الفاضي */
 export const union = L => { const o = []; for (const [a, b] of L.filter(x => x[1] > x[0]).sort((x, y) => x[0] - y[0])) { const l = o[o.length - 1]; if (l && a <= l[1]) l[1] = Math.max(l[1], b); else o.push([a, b]); } return o; };

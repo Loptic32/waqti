@@ -19,7 +19,7 @@ const Understand = (() => {
   const TIME = /^(ساعه|ساعات|ساعتين|دقيقه|دقايق|دقائق|يوم|ايام|شهر|شهور|اسبوع|اسابيع|سنه|سنين|العصر|الصبح|الظهر|المغرب|بالليل|الليل|الفجر|مرات|اشخاص|انفار)$/;
 
   function tokens(text) {
-    let s = digits(text).replace(/(\d)[٫,،](\d)/g, '$1.$2').replace(/د\s*\.\s*ك\.?/g, ' دينار ').replace(/كي[\s-]?نت|كينت|k-?net/gi, ' كينت ').replace(/[،,؛:؟?!«»"()\-]/g, ' ').replace(/\.(?!\d)/g, ' ');
+    let s = digits(text).replace(/[\d.,٫،]+/g, x => /^\d{1,3}([.,٫،]\d{3})+[.,٫،]\d+$/.test(x) ? x.replace(/[.,٫،](?=.*[.,٫،])/g, '') : x).replace(/(\d)[٫,،](\d)/g, '$1.$2').replace(/د\s*\.\s*ك\.?/g, ' دينار ').replace(/كي[\s-]?نت|كينت|k-?net/gi, ' كينت ').replace(/[،,؛:؟?!«»"()\-]/g, ' ').replace(/\.(?!\d)/g, ' ');
     s = s.replace(/(\d)([^\d.\s])/g, '$1 $2').replace(/([^\d.\s])(\d)/g, '$1 $2').replace(/(دينار(?:ين)?)و(ربع|نص|نصف)/g, '$1 و$2');
     const out = [];
     for (const o of s.split(/\s+/).filter(Boolean)) {
