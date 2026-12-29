@@ -45,7 +45,7 @@ export function current(n = now()) {
 }
 export function next(k = 3, n = now(), prayers = true, reach = 2 * DAY) {
   const L = between(n, n + reach).filter(e => e.s > n); for (const x of S.exams) { const v = examEv(x); if (v && v.s > n && v.s < n + reach) L.push(v); }
-  if (prayers) for (let d = dayOf(n); d <= dayOf(n + reach); d++) L.push(...P.points(d).filter(p => p.s > n));
+  if (prayers) for (let d = dayOf(n); d <= dayOf(n + reach); d++) L.push(...P.points(d).filter(p => p.s > n), ...P.fadila(d).filter(f => f.s > n && f.of <= n));
   return L.sort((x, y) => x.s - y.s || (x.k === 'pr') - (y.k === 'pr')).slice(0, k);
 }
 /* كل يوم بترتيبه، مع الصلوات والامتحانات */

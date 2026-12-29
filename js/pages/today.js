@@ -7,7 +7,7 @@ import {PARTS} from '../data.js'; import {moonPct} from '../hijri.js';
 import {editItem, addItem, secChips} from '../forms.js'; import {download} from '../backup.js';
 
 const src = 'تقويم الصائغ';
-export const info = e => e.k === 'pr' ? src : e.k === 'x' ? 'امتحان' : [e.at && e.k === 'w' ? e.at : span(e.e - e.s)].join('');
+export const info = e => e.k === 'pr' ? e.f ? e.f.n + ' ' + clock(e.f.s) : src : e.k === 'x' ? 'امتحان' : [e.at && e.k === 'w' ? e.at : span(e.e - e.s)].join('');
 const nextRow = (e, s, i) => row(e, (dayOf(e.s) !== today() && e.k !== 'pr' ? near(dayOf(e.s)) + '، ' : '') + info(e), clock(e.s), (i ? 'style="border-top:1px solid var(--line)" ' : '') + (e.k === 'pr' ? 'data-go="#/pray"' : e.k === 'x' ? `data-go="#/exam/${e.ex}"` : `data-item="${esc(e.id)}" data-day="${dayOf(e.s)}"`), s);
 export const pray = () => {
   const d = today(), st = P.state(d); if (st !== 'ok') return `<button class="card r" data-go="#/pray" style="padding:9px 13px;gap:11px;border-radius:18px">${badge('pray', 38)}<div class="fx"><b style="font-size:16.5px">${st === 'none' ? 'حمّل ملف المواقيت' : 'ملف المواقيت خلص، حمّل اليديد'}</b><div class="sub" style="font-size:14.5px">عشان تطلع لك مواقيت الصلاة</div></div>${I('left', 20, 'var(--sub)', 2.4)}</button>`;
