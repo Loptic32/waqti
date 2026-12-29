@@ -1,6 +1,6 @@
 /* القطع المشتركة: الشكل، المشهد، البطاقات، الأسئلة، الورقة اللي تطلع من تحت */
 import {$, $$, esc, now, pad, dayOf, clock, dayText, clamp} from './util.js';
-import {I, micI, C, CD, PL, LOOKS, DUSK} from './data.js';
+import {I, micI, C, CD, PL, LOOKS, DUSK, isEmo, toneOf, EMO} from './data.js';
 import {S} from './store.js';
 import * as P from './pray.js'; import * as L from './line.js'; import {hijri, hijriText, moonPic} from './hijri.js';
 
@@ -17,10 +17,13 @@ export function theme() {
 export const solid = () => !!T.solid;
 const icOf = k => (L.cat(k) || {}).ic || k;
 export const icon = k => k in C && !L.sec(k) ? k : icOf(k);
-export const col = k => { const i = icon(k); return solid() ? C[i] || 'var(--acc)' : CD[i] || 'var(--acc)'; };
+export const tone = k => { const i = icon(k), t = L.sec(k)?.tn; return isEmo(i) && !(i in EMO) && t in C ? t : toneOf(i); };
+export const col = k => { const i = tone(k); return solid() ? C[i] || 'var(--acc)' : CD[i] || 'var(--acc)'; };
+/* خلفية الشكل: الإيموجي على لون فاتح عشان يبين */
+export const tile = k => !solid() ? `color-mix(in srgb,${col(k)} 24%,transparent)` : isEmo(icon(k)) ? `color-mix(in srgb,${col(k)} 20%,#fff)` : col(k);
 export function badge(k, s = 42) {
   const i = icon(k); if (S.look === 'b' && i in PL) return `<span class="bd" style="width:${s}px;height:${s}px;background:url(art/b-k${PL[i]}.webp) center/112%"></span>`;
-  return `<span class="bd" style="width:${s}px;height:${s}px;border-radius:${S.look === 'c' ? 8 : s * .32}px;background:${solid() ? col(k) : `color-mix(in srgb,${col(k)} 24%,transparent)`}">${I(i, s * .56, solid() ? '#fff' : col(k), 2.1)}</span>`;
+  return `<span class="bd" style="width:${s}px;height:${s}px;border-radius:${S.look === 'c' ? 8 : s * .32}px;background:${tile(k)}">${I(i, s * (isEmo(i) ? .64 : .56), solid() ? '#fff' : col(k), 2.1)}</span>`;
 }
 
 /* ---------- المشهد ---------- */
