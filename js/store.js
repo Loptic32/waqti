@@ -1,7 +1,7 @@
 /* الحفظ: الخفيف بـ localStorage، وسجل الوقت بـ IndexedDB. كله على هالجهاز بس. */
 import {today, uid, now} from './util.js';
 export const KEY = 'waqti.v1', PRAY = 'waqti.pray';
-const DEF = () => ({v: 2, since: today(), from: 0, mat: today(), look: 'a', ready: 0, secs: [], words: {}, subs: [], week: [], exams: [], hw: [], goals: [], big: [], timer: null, skip: {}, bk: '', pend: [], led: [], seen: {}, dev: null,
+const DEF = () => ({v: 3, since: today(), from: 0, mat: today(), look: 'a', ready: 0, secs: [], words: {}, subs: [], week: [], exams: [], hw: [], goals: [], big: [], timer: null, skip: {}, bk: '', pend: [], led: [], seen: {}, dev: null,
   set: {remind: 1, push: 0, hide: 0, pray: 1, plan: 1, exam: 1, night: 1, morn: 1, timer: 1, before: 10, nightAt: 1290}});
 /* أي نسخة قديمة تتحول للشكل اليديد بدون ما يضيع شي */
 export function migrate(s) {
@@ -13,7 +13,9 @@ export function migrate(s) {
   if (!'abc'.includes(o.look) || !o.look) o.look = 'a';
   for (const e of o.exams) { if (!Array.isArray(e.done)) e.done = []; if (!Array.isArray(e.at)) e.at = []; }
   for (const x of o.secs) if (!Array.isArray(x.w)) x.w = [];
-  o.v = Math.max(2, s.v); return o;
+  /* قبل 3 كان القسم «سباحة» وله طريق. المقصود يتسبح بالبيت */
+  if (s.v < 3) for (const x of o.secs) if (x.id === 'swim' && x.n === 'سباحة') { x.n = 'شاور'; x.away = 0; x.road = 0; }
+  o.v = Math.max(3, s.v); return o;
 }
 export let S = DEF(), log = [], prayFile = null;
 const subs = new Set(); export const onChange = f => subs.add(f); const tell = () => subs.forEach(f => f());

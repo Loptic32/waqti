@@ -1,11 +1,11 @@
 # مرسل التنبيهات
 
-ما انشر للحين. لما يوافق صاحب الحساب:
+يوصّل تنبيهات «وقتي» والبرنامج مسكر. يعرف الوقت بس، والاسم مقفول ومفتاحه ما يطلع من التلفون.
 
-1. من هالمجلد: `npx wrangler d1 create waqti-alerts`، وينحط الرقم اللي يطلع بـ`database_id` داخل `wrangler.jsonc`.
-2. `npx wrangler deploy`.
-3. العنوان اللي يطلع ينحط بمكانين بنفس الوقت: `PUSH_URL` داخل `js/config.js`، و`connect-src` داخل `index.html`. وبعدها يتغير رقم `V` بـ`sw.js`.
+النشر بضغطة: [اضغط هني](https://deploy.workers.cloudflare.com/?url=https://github.com/Loptic32/waqti/tree/main/worker)، وخل كل الأسماء مثل ما هي. لازم يطلع العنوان نفس `PUSH_URL` بملف `js/config.js`.
+
+إذا تغير العنوان، ينحط بمكانين بنفس الوقت: `PUSH_URL` داخل `js/config.js`، و`connect-src` داخل `index.html`. وبعدها يتغير رقم `V` بـ`sw.js`.
 
 الاختبار: `node tests/worker.mjs`.
 
-كله ضمن المجاني: طلب كل دقيقة، وقاعدة بيانات صغيرة. ما يحتاج بطاقة.
+كله ضمن المجاني: طلب كل دقيقة، وقاعدة بيانات صغيرة.

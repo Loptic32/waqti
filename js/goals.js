@@ -15,7 +15,7 @@ export function value(g, m = ym(today())) {
   else if (g.k === 'x') { const x = X.find(g.x); return {v: 0, t: 100, pct: x ? Math.round(X.pct(x) || 0) : 0, text: x ? X.whenText(x) : 'انشال'}; }
   return {v, t, pct: t ? Math.round(v / t * 100) : 0, text};
 }
-const DO = {study: 'أدرس', swim: 'أسبح', gym: 'أتمرن', read: 'أقرا', pray: 'أصلي', sleep: 'أنام', work: 'أداوم'};
+const DO = {study: 'أدرس', swim: 'أتسبح', gym: 'أتمرن', read: 'أقرا', pray: 'أصلي', sleep: 'أنام', work: 'أداوم'};
 export const name = g => { const t = target(g), c = DO[g.c] || L.cat(g.c).n; if (g.n) return g.n; return g.k === 'h' ? `${c} ${t} ساعة` : g.k === 't' ? `${c} ${times(t)}` : g.k === 'n' ? `أنام قبل ${hourName(g.h)}` : g.k === 'm' ? `${g.mc ? M.catName(g.mc) : 'مصاريفي'} تحت ${t}` : 'هدف'; };
 export const icon = g => g.k === 'm' ? 'money' : g.k === 'n' ? 'sleep' : g.k === 'x' ? 'exam' : g.k === 'w' ? 'hw' : g.c;
 /* هدف الامتحان والواجبات يطلع بصفحة الهدف العام بس */
@@ -35,6 +35,6 @@ export function suggest() {
   const f = M.byCat(iso(t - 30), iso(t - 1)), top = Object.entries(f).filter(x => x[0] !== 'other').sort((x, y) => y[1] - x[1]).find(x => /قهوة|مطاعم|تسوق|ترفيه/.test(M.catName(x[0])) && !has('m', x[0])); if (top && top[1] >= 5000) { const p = Math.max(5, Math.floor(top[1] * .85 / 5000) * 5); out.push({ic: 'money', n: `${M.catName(top[0])} أقل من ${p} د.ك`, d: 'بالشهر، من مصاريفي', g: {k: 'm', mc: top[0], t: p, n: `${M.catName(top[0])} أقل من ${p}`}}); }
   const cd = new Set(S.week.filter(x => x.sub && !x.ram).map(x => x.d)).size; if (cd && !S.goals.some(g => g.n === 'أخلص المحاضرة بيومها')) out.push({ic: 'uni', n: 'أخلص المحاضرة بيومها', d: 'كل يوم فيه جامعة', g: {k: 't', c: 'study', n: 'أخلص المحاضرة بيومها', t: Math.round(cd * mdays / 7)}});
   if (L.sec('study') && !has('h', 'study')) { const h = (s.by.study || 0) / 60, p = Math.max(10, Math.ceil((h ? h * 1.1 : 5) * mdays / 7 / 5) * 5); out.push({ic: 'study', n: `أدرس ${p} ساعة`, d: h ? `آخر أسبوع درست ${hrs(h * 60)} ساعة` : 'بالشهر', g: {k: 'h', c: 'study', t: p, n: ''}}); }
-  for (const c of ['swim', 'gym']) if (L.sec(c) && !has('t', c)) { const k = s.n[c] || 0; out.push({ic: c, n: `${DO[c]} ${times(Math.max(4, (k + 1) * 4))}`, d: k ? `آخر أسبوع ${times(k)}` : 'مرة بالأسبوع', g: {k: 't', c, t: Math.max(4, (k + 1) * 4)}}); }
+  for (const c of ['gym']) if (L.sec(c) && !has('t', c)) { const k = s.n[c] || 0; out.push({ic: c, n: `${DO[c]} ${times(Math.max(4, (k + 1) * 4))}`, d: k ? `آخر أسبوع ${times(k)}` : 'مرة بالأسبوع', g: {k: 't', c, t: Math.max(4, (k + 1) * 4)}}); }
   return out.slice(0, 5);
 }

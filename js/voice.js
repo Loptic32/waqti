@@ -45,7 +45,7 @@ export async function submit(raw) {
   try { await route(t, raw); } catch (e) { if (e === CANCEL || me !== run) return; console.error(e); note('ما ضبطت معاي', 'ما انحفظ شي. جرب تقولها بطريقة ثانية.'); }
 }
 const has = (t, r) => new RegExp('(^| )و?(?:' + r + ')(?= |$)').test(t);
-const PAST = 'درست|راجعت|ذاكرت|سبحت|نمت|رقدت|قعدت|قعدنا|كنت|كنا|رحت|رحنا|طلعت|طلعنا|لعبت|لعبنا|صليت|تغديت|تغدينا|تعشيت|تعشينا|تريقت|كليت|حليت|سقت|شفت|شفنا|مشيت|ركضت|تمرنت|داومت|اشتغلت|قريت|سهرت|خلصت|مخلص|زرت|زرنا|سويت';
+const PAST = 'درست|راجعت|ذاكرت|سبحت|تسبحت|تحممت|تروشت|اغتسلت|نمت|رقدت|قعدت|قعدنا|كنت|كنا|رحت|رحنا|طلعت|طلعنا|لعبت|لعبنا|صليت|تغديت|تغدينا|تعشيت|تعشينا|تريقت|كليت|حليت|سقت|شفت|شفنا|مشيت|ركضت|تمرنت|داومت|اشتغلت|قريت|سهرت|خلصت|مخلص|زرت|زرنا|سويت';
 const EX = '(?:ال|ب|ل)?(?:امتحان|اختبار|كويز|فاينل|ميدتيرم|مدتيرم|ميد)ي?', PT = '(?:ال|ب|بال)?(?:شابتر|شابترات|شابترين|سكشن|سكاشن|سكشنين|فصل|فصول|فصلين|صفحه|صفحات)';
 async function route(t, raw) {
   const n = norm(t), T = TimeLog.parse(t, new Date(), own()), timed = T.min !== null || T.kind === 'start'; if (ctx && await ctx(t, n)) return;
@@ -58,6 +58,8 @@ async function route(t, raw) {
   if (has(n, PT)) { if (await chapters(t, n, T)) return; }
   if (has(n, 'خلصت|سلمت|حليت|مخلص') && has(n, '(?:ال)?واجب(?:ات)?') && !timed) { if (await hwDone(n)) return; }
   if (has(n, '(?:ال)?موعد|ذكرني|ذكريني|عزيمه|حجز') && !has(n, PAST + '|صرفت|دفعت|شريت')) return appoint(t, raw, n);
+  /* «خذيت شاور» وقت، مو شي انشرى، إلا إذا قال فلوس */
+  if (has(n, '(?:خذيت|اخذت|باخذ|اخذ|ماخذ) (?:لي )?(?:ال)?(?:شاور|دوش|سبوح)') && !/دينار|دنانير|فلس/.test(n)) return time(t, n);
   const u = Understand(t, M.book(), new Date()); if (u.kind === 'expense') return money(t, u);
   if (u.kind === 'income' && T.min === null && /دينار|دنانير|فلس|راتب|معاش/.test(n)) return note('هذا دخل، مو مصروف', 'الدخل تسجله من «مصاريفي»، بالإعدادات.', 'افتح مصاريفي', () => openApp('masarif'));
   return time(t, n);
@@ -101,7 +103,7 @@ function dayWord(t, n) { if (has(n, 'اليوم|امس|البارح|البارح
 async function time(t, n) {
   const dw = dayWord(t, n), past = has(n, PAST); let base = null, txt = t;
   if (dw) { const T0 = today(); let fut = dw.day, bk = dw.date ? fromIso((+iso(dw.day).slice(0, 4) - 1) + iso(dw.day).slice(4)) : dw.day - 7; if (dw.date && dw.day === T0) bk = T0;
-    if (past) base = !dw.date && dow(T0) === dow(dw.day) ? await pick('أي يوم؟', [[T0, 'اليوم'], [bk, DAYS[dow(bk)] + ' اللي طاف', dayText(bk)]]) : bk; else if (dw.date || has(n, 'الياي|الجاي|القادم|بسبح|بدرس|بروح|بقعد|بلعب|براجع|ابي')) base = fut; else base = await pick('أي يوم؟', [[fut, DAYS[dow(fut)] + ' الجاي', dayText(fut)], [bk, DAYS[dow(bk)] + ' اللي طاف', dayText(bk)]]);
+    if (past) base = !dw.date && dow(T0) === dow(dw.day) ? await pick('أي يوم؟', [[T0, 'اليوم'], [bk, DAYS[dow(bk)] + ' اللي طاف', dayText(bk)]]) : bk; else if (dw.date || has(n, 'الياي|الجاي|القادم|بسبح|بتسبح|بتحمم|بتروش|بغتسل|بدرس|بروح|بقعد|بلعب|براجع|ابي')) base = fut; else base = await pick('أي يوم؟', [[fut, DAYS[dow(fut)] + ' الجاي', dayText(fut)], [bk, DAYS[dow(bk)] + ' اللي طاف', dayText(bk)]]);
     txt = (base > T0 ? 'باجر ' : base < T0 ? 'امس ' : '') + t; }
   const R = TimeLog.parseAll(txt, new Date(), own(), []), out = []; let ref = now();
   if (R.length === 1 && !R[0].cat && R[0].min === null && R[0].kind === 'log' && !past) return lost();
@@ -113,7 +115,7 @@ async function lost() { const v = await pick('ما فهمت عليك. شنو ت�
   const c = await secAsk(v === 't' ? 'شنو سويت؟' : 'شنو الموعد؟'); const r = {cat: c, kind: v === 't' ? 'log' : 'plan', d: today(), s: null, e: null, min: null, ask: []}; const e = await settle(r, '', ''); if (e) { learn(said, c); await keep([e], said, ''); } }
 const secAsk = q => pickSec(q);
 const hourAsk = q => typed(q, `<input class="in" type="time" aria-label="${esc(q)}" style="font-size:24px">`, 'تمام', b => toMin($('input', b).value));
-const durAsk = (q, c) => pick(q, c === 'sleep' ? [[420, '7 ساعات'], [480, '8 ساعات'], [360, '6 ساعات'], [540, '9 ساعات'], [60, 'ساعة'], [-1, 'غيرها']] : [[30, 'نص ساعة'], [60, 'ساعة'], [90, 'ساعة ونص'], [120, 'ساعتين'], [180, '3 ساعات'], [-1, 'غيرها']], {two: 1}).then(v => v > 0 ? v : typed('كم دقيقة؟', '<input class="in num" inputmode="numeric" maxlength="3" aria-label="كم دقيقة" style="font-size:24px;text-align:center">', 'تمام', b => { const m = parseInt($('input', b).value, 10); return m > 0 && m <= 960 ? m : null; }));
+const durAsk = (q, c) => pick(q, c === 'sleep' ? [[420, '7 ساعات'], [480, '8 ساعات'], [360, '6 ساعات'], [540, '9 ساعات'], [60, 'ساعة'], [-1, 'غيرها']] : c === 'swim' ? [[10, '10 دقايق'], [15, 'ربع ساعة'], [20, 'ثلث ساعة'], [30, 'نص ساعة'], [45, '45 دقيقة'], [-1, 'غيرها']] : [[30, 'نص ساعة'], [60, 'ساعة'], [90, 'ساعة ونص'], [120, 'ساعتين'], [180, '3 ساعات'], [-1, 'غيرها']], {two: 1}).then(v => v > 0 ? v : typed('كم دقيقة؟', '<input class="in num" inputmode="numeric" maxlength="3" aria-label="كم دقيقة" style="font-size:24px;text-align:center">', 'تمام', b => { const m = parseInt($('input', b).value, 10); return m > 0 && m <= 960 ? m : null; }));
 /* يكمل الناقص: القسم، المدة، الوقت */
 async function settle(r, n, t) {
   let c = r.cat, sub = ''; const plan = r.kind === 'plan' || r.d > today(), T = plan ? {what: 'شنو بتسوي؟', long: 'كم تاخذ؟', at: 'الساعة كم؟'} : {what: 'شنو كنت تسوي؟', long: 'كم قعدت؟', at: 'متى بديت؟'};

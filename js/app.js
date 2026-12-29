@@ -3,7 +3,7 @@ import {$, now, today, iso, weekOf, fromIso, clock} from './util.js';
 import {S, load, save, onChange, full} from './store.js';
 import {theme, scene, setPart, onRoute, go, back, refresh, layers, popLayer, toast, I, micI, motion} from './ui.js';
 import * as T from './pages/today.js'; import * as W from './pages/week.js'; import * as SU from './pages/subjects.js'; import * as E from './pages/exam.js'; import * as G from './pages/goals.js'; import * as ST from './pages/settings.js'; import * as A from './pages/start.js';
-import * as V from './voice.js'; import * as M from './money.js'; import * as N from './alerts.js'; import {openItem, addItem, fillGap} from './forms.js'; import {download} from './backup.js'; import {cat, settle} from './line.js'; import {addE, snap} from './store.js'; import {sheet} from './ui.js'; import {kd, span} from './util.js';
+import * as V from './voice.js'; import * as M from './money.js'; import * as N from './alerts.js'; import * as U from './update.js'; import {openItem, addItem, fillGap} from './forms.js'; import {download} from './backup.js'; import {cat, settle} from './line.js'; import {addE, snap} from './store.js'; import {sheet} from './ui.js'; import {kd, span} from './util.js';
 
 const page = $('#page');
 const R = [[/^#\/?$/, () => T.render(page), 0], [/^#\/day(?:\/(\d{4}-\d\d-\d\d))?$/, m => T.dayPage(page, m[1]), 0], [/^#\/fill$/, () => T.fillPage(page), 0], [/^#\/week(?:\/(\d{4}-\d\d-\d\d))?$/, m => W.render(page, m[1]), 1], [/^#\/subs(?:\/(\w+))?$/, m => SU.render(page, m[1]), 2], [/^#\/syl$/, () => SU.syllabus(page), 2], [/^#\/exam\/(\w+)(?:\/(at|n))?$/, m => E.render(page, m[1], m[2]), 2], [/^#\/goals$/, () => G.render(page), 3], [/^#\/goal(?:\/(big))?$/, m => G.add(page, m[1]), 3], [/^#\/big\/(\w+)$/, m => G.bigPage(page, m[1]), 3],
@@ -41,9 +41,9 @@ let min = 0; function tick() { const n = now(); if (n === min) return; const was
 (async () => {
   await load(); settle(); const n = M.sync(); if (!location.hash) history.replaceState('root', '', location.pathname + location.search + '#/'); render(true); document.body.dataset.ready = 1;
   if (n) toast(`انتقلت ${n} من مصاريفك لـ«مصاريفي»`); onChange(() => { if (!layers() || !$('#sheet').hidden || !$('#voice').hidden) refresh(); if (full) toast('التلفون مليان، ما قدرت أحفظ. فضّي مساحة.'); });
-  setInterval(tick, 5000); min = now(); N.start(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { M.sync(); tick(); if (live()) refresh(); } });
+  setInterval(tick, 5000); min = now(); N.start(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { M.sync(); tick(); U.look(); if (live()) refresh(); } });
   addEventListener('storage', e => { if (e.key === M.MKEY && live()) refresh(); });
   /* اختصارات الأيقونة */
   const d = new URLSearchParams(location.search).get('do'); if (d && S.ready) { history.replaceState('root', '', location.pathname + '#/'); if (d === 'mic') V.open(); if (d === 'timer') T.nowSheet(); if (d === 'week') go('#/week'); if (d === 'masarif') ST.openApp('masarif'); }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') { try { const g = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; g.active?.postMessage('ensure'); navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('#/')) go(e.data); }); } catch (e) { console.warn('sw', e.message); } }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') { try { const g = await navigator.serviceWorker.register('sw.js'); U.watch(g); await navigator.serviceWorker.ready; g.active?.postMessage('ensure'); navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('#/')) go(e.data); }); } catch (e) { console.warn('sw', e.message); } }
 })();

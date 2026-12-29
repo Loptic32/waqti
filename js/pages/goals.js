@@ -26,7 +26,7 @@ function open(g) {
 }
 /* هدف يديد. draft يجي من الصوت */
 let D = null; export const setDraft = d => { D = d; };
-const KIND = [['h', 'ساعات', 'مثل الدراسة'], ['t', 'مرات', 'مثل السباحة'], ['n', 'ليالي', 'مثل النوم'], ['m', 'مبلغ', 'من مصاريفي']], DEFC = {h: 'study', t: 'swim', n: 'sleep'}, DEFT = {h: 40, t: 8, n: 20, m: 200};
+const KIND = [['h', 'ساعات', 'مثل الدراسة'], ['t', 'مرات', 'مثل الرياضة'], ['n', 'ليالي', 'مثل النوم'], ['m', 'مبلغ', 'من مصاريفي']], DEFC = {h: 'study', t: 'gym', n: 'sleep'}, DEFT = {h: 40, t: 8, n: 20, m: 200};
 export function add(el, kind) {
   if (kind === 'big') return addBig(el); D ||= {k: null, c: '', t: null, big: ''}; const cats = M.book().cats;
   const paint = () => {

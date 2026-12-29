@@ -1,7 +1,7 @@
 /* التشغيل بدون إنترنت. مع كل تحديث للملفات يتغير رقم V (tests/files.mjs يتأكد من القائمة).
    الملفات تنحفظ مرتين: Cache وIndexedDB، لأن بعض البرامج الثانية بنفس الموقع تمسح كل الـCache لما تتحدث. */
-const V = 'waqti-2';
-const CORE = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'manifest-ios.webmanifest', 'js/boot.js', 'js/app.js', 'js/util.js', 'js/data.js', 'js/hijri.js', 'js/store.js', 'js/pray.js', 'js/money.js', 'js/line.js', 'js/exams.js', 'js/goals.js', 'js/ui.js', 'js/forms.js', 'js/voice.js', 'js/backup.js', 'js/alerts.js', 'js/config.js', 'js/pages/today.js', 'js/pages/week.js', 'js/pages/subjects.js', 'js/pages/exam.js', 'js/pages/goals.js', 'js/pages/settings.js', 'js/pages/start.js', 'understand/hear.js', 'understand/understand.js', 'understand/timelog.js', 'understand/exam.js',
+const V = 'waqti-3';
+const CORE = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'manifest-ios.webmanifest', 'js/boot.js', 'js/app.js', 'js/util.js', 'js/data.js', 'js/hijri.js', 'js/store.js', 'js/pray.js', 'js/money.js', 'js/line.js', 'js/exams.js', 'js/goals.js', 'js/ui.js', 'js/forms.js', 'js/voice.js', 'js/backup.js', 'js/alerts.js', 'js/update.js', 'js/config.js', 'js/pages/today.js', 'js/pages/week.js', 'js/pages/subjects.js', 'js/pages/exam.js', 'js/pages/goals.js', 'js/pages/settings.js', 'js/pages/start.js', 'understand/hear.js', 'understand/understand.js', 'understand/timelog.js', 'understand/exam.js',
   ...['readex-ar', 'readex-la', 'rubik-ar', 'rubik-la', ...[400, 500, 600, 700].flatMap(w => ['plex-ar-' + w, 'plex-la-' + w])].map(f => `fonts/${f}.woff2`), 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 const n3 = n => String(n).padStart(3, '0'), n2 = n => String(n).padStart(2, '0'), R = (n, f) => Array.from({length: n}, (_, i) => f(i)), TIMES = ['fajr', 'duhr', 'asr', 'maghrib', 'night'];
 const ART = [...TIMES.flatMap(t => ['a-' + t, 'c-' + t]), ...R(11, i => ['a-p', 'c-p', 'c-g'].map(k => k + n3(i * 10))).flat(), 'a-city', 'b-sky', ...R(9, i => 'b-k' + i), ...R(30, i => 'b-m' + n2(i + 1)), ...R(21, i => 'b-p' + n3(i * 5))].map(f => `art/${f}.webp`);
@@ -16,9 +16,11 @@ const grab = async (c, p) => { const url = abs(p), r = await fetch(url, {cache: 
 /* الأساس لازم يكمل كله. الصور تنزل بعده، وأي صورة ما نزلت تنزل المرة الجاية */
 async function fill(list, strict) { const c = await caches.open(V), have = new Set((await c.keys()).map(r => r.url)), L = list.filter(p => !have.has(abs(p))); for (let i = 0; i < L.length; i += 8) { const g = L.slice(i, i + 8).map(p => grab(c, p)); if (strict) await Promise.all(g); else await Promise.allSettled(g); } }
 
-self.addEventListener('install', e => { e.waitUntil(fill(CORE, true).then(() => self.skipWaiting())); });
+/* اليديد ينزل وينطر لين يضغط «حدّث». أول تثبيت، والنسخ اللي قبل الزر، يشتغل على طول */
+const OLD = ['waqti-1', 'waqti-2'];
+self.addEventListener('install', e => { e.waitUntil(fill(CORE, true).then(async () => { if (!registration.active || (await caches.keys()).some(k => OLD.includes(k))) await self.skipWaiting(); })); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('waqti-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
-self.addEventListener('message', e => { if (e.data === 'ensure') e.waitUntil(clients.claim().then(() => fill(ALL, false)).catch(() => {})); });
+self.addEventListener('message', e => { if (e.data === 'update') return e.waitUntil(self.skipWaiting()); if (e.data === 'ensure') e.waitUntil(clients.claim().then(() => fill(ALL, false)).catch(() => {})); });
 
 /* المقاطع اختيارية: تنحفظ أول ما تشتغل، والآيفون يطلبها قطع قطع (206) */
 async function video(q) {
