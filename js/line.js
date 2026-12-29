@@ -1,0 +1,84 @@
+/* خط الوقت: السجل + المواعيد + الجدول الأسبوعي + الطريق + الامتحانات، كلهم بشكل واحد {id,s,e,c,n,k} */
+import {S, log, addE, delE, setE, save} from './store.js';
+import {DAY, dayOf, dow, now, today, union, total, minus, fromIso, toMin, iso} from './util.js';
+import {isRamadan} from './hijri.js';
+import * as P from './pray.js';
+
+export const sec = id => S.secs.find(x => x.id === id);
+const EXTRA = {road: {id: 'road', n: 'طريق', ic: 'road'}, exam: {id: 'exam', n: 'امتحان', ic: 'exam'}, pray: {id: 'pray', n: 'صلاة', ic: 'pray'}, q: {id: 'q', n: 'مجهول', ic: 'q'}, other: {id: 'other', n: 'موعد', ic: 'cal'}};
+export const cat = id => sec(id) || EXTRA[id] || {id, n: 'شي ثاني', ic: 'star'};
+export const sub = id => S.subs.find(x => x.id === id);
+export const label = e => e.n || (e.sub && sub(e.sub) ? (e.k === 'w' ? 'محاضرة ' : cat(e.c).n + ' ') + sub(e.sub).n : cat(e.c).n);
+export const roadOf = e => e.k === 'r' || e.k === 'pr' ? 0 : e.road ?? (sec(e.c)?.away ? sec(e.c).road || 0 : 0);
+
+/* الجدول الأسبوعي: برمضان نستعمل جدول رمضان إذا موجود */
+const ram = day => isRamadan(day) && S.week.some(w => w.ram);
+export const classes = day => { if (day < S.mat) return []; const r = ram(day), d = dow(day); return S.week.filter(w => !!w.ram === r && w.d === d).map(w => ({id: 'w:' + w.id + ':' + iso(day), s: day * DAY + w.a, e: day * DAY + w.b, c: w.c, sub: w.sub, n: w.n || '', at: w.at || '', road: w.road, k: 'w', fix: 1})).filter(x => !S.skip[x.id]); };
+/* محاضرات الأيام اللي طافت تنكتب بالسجل، عشان تغيير الجدول ما يغيّر الماضي */
+export function settle() { const t = today(); if (S.mat >= t) return; const L = []; for (let d = Math.max(S.mat, t - 60); d < t; d++) for (const w of classes(d)) { const r = roadOf(w); if (!log.some(e => e.id === w.id)) L.push({id: w.id, s: w.s, e: w.e, c: w.c, sub: w.sub || undefined, n: label(w), at: w.at, k: 'l', ...(r ? {road: r} : {})}); } S.mat = t; for (const k in S.skip) if (k.slice(-10) < iso(t - 1)) delete S.skip[k]; if (L.length) addE(L); save(); }
+export const examEv = x => x.time && x.date ? {id: 'x:' + x.id, s: fromIso(x.date) * DAY + toMin(x.time), e: fromIso(x.date) * DAY + toMin(x.time), c: 'exam', n: 'امتحان ' + x.n, k: 'x', ex: x.id} : null;
+/* كل شي ياخذ وقت بين a و b */
+export function between(a, b, noRoad) {
+  const L = log.filter(e => e.s < b && e.e > a).map(e => ({...e})), n = now();
+  for (let d = dayOf(a) - 1; d <= dayOf(b - 1); d++) for (const w of classes(d)) if (w.s < b && w.e > a) L.push(w);
+  if (S.timer && S.timer.s < b && n > a) L.push({id: 'timer', s: S.timer.s, e: Math.max(n, S.timer.s), c: S.timer.c, n: S.timer.n || '', sub: S.timer.sub, k: 't'});
+  if (!noRoad) { const wide = log.filter(e => e.s < b + 240 && e.s >= b); for (const x of L.concat(wide)) { const r = roadOf(x); if (r && x.k !== 't') { const busy = union(L.filter(y => y.id !== x.id && y.k !== 'r').map(y => [y.s, y.e])); for (const [s, e] of minus([x.s - r, x.s], busy)) if (s < b && e > a && e - s > 1) L.push({id: 'r:' + x.id, s, e, c: 'road', n: 'الطريق لـ' + short(x), k: 'r', of: x.id}); } } }
+  return L.sort((x, y) => x.s - y.s || x.e - y.e);
+}
+const short = x => { const t = label(x); return /^ال/.test(t) ? 'ل' + t.slice(1).replace(/^ل/, 'ل') : ' ' + t; };
+/* مجموع كل قسم بين وقتين، اللي صار بس (لين الحين) */
+export function sums(a, b, upto = now()) {
+  const end = Math.min(b, upto), G = {}; if (end <= a) return {by: {}, all: 0, gone: 0, unk: 0, n: {}};
+  const L = between(a, end), U = [], n = {};
+  for (const e of L) { const s = Math.max(e.s, a), f = Math.min(e.e, end); if (f <= s) continue; (G[e.c] ||= []).push([s, f]); U.push([s, f]); if (e.k !== 'r' && e.s >= a) n[e.c] = (n[e.c] || 0) + 1; }
+  const by = Object.fromEntries(Object.entries(G).map(([k, v]) => [k, total(union(v))])), first = Math.max(a, S.from || S.since * DAY), all = total(union(U)), gaps = minus([Math.min(first, end), end], union(U)).filter(([x, y]) => y - x >= 5);
+  return {by, all, gone: end - a, unk: total(gaps), gaps, n};
+}
+export const sumOf = (c, a, b) => sums(a, b).by[c] || 0;
+/* الفاضي اللي ما ندري وين راح: من خمس دقايق وفوق، ومن أول ما بدا البرنامج */
+export const gaps = (a, b) => sums(a, b).gaps || [];
+export const startOf = () => log.reduce((m, e) => Math.min(m, e.s), S.since * DAY);
+
+export function current(n = now()) {
+  if (S.timer) return {id: 'timer', s: S.timer.s, e: null, c: S.timer.c, n: S.timer.n || '', sub: S.timer.sub, k: 't'};
+  const L = between(n, n + 1).filter(e => e.s <= n && e.e > n); return L.sort((x, y) => (x.k === 'r') - (y.k === 'r') || y.s - x.s)[0] || null;
+}
+export function next(k = 3, n = now(), prayers = true, reach = 2 * DAY) {
+  const L = between(n, n + reach).filter(e => e.s > n); for (const x of S.exams) { const v = examEv(x); if (v && v.s > n && v.s < n + reach) L.push(v); }
+  if (prayers) for (let d = dayOf(n); d <= dayOf(n + reach); d++) L.push(...P.points(d).filter(p => p.s > n));
+  return L.sort((x, y) => x.s - y.s || (x.k === 'pr') - (y.k === 'pr')).slice(0, k);
+}
+/* كل يوم بترتيبه، مع الصلوات والامتحانات */
+export function dayList(day) { const a = day * DAY, L = between(a, a + DAY).concat(P.points(day)); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) L.push(v); } return L.sort((x, y) => x.s - y.s || x.e - y.e); }
+
+/* ---------- التداخل ---------- */
+export const clash = (s, e, but = []) => between(s, e, true).filter(x => !x.x && x.s < e && x.e > s && !but.includes(x.id) && !(x.id === 'timer'));
+/* «بدل»: القديم ينشال، ولو الباجي منه أكثر من نصه يتم الباجي بس */
+export function carve(x, s, e) {
+  const len = x.e - x.s, left = minus([x.s, x.e], [[s, e]]).filter(([a, b]) => b - a >= 5), keep = total(left) >= len / 2 ? left : [], {id, k, ...base} = x;
+  if (k === 'w') { S.skip[id] = 1; addE(keep.map(([a, b]) => ({...base, k: 'p', s: a, e: b}))); save(); }
+  else { delE(id); addE(keep.map(([a, b]) => ({...base, k, s: a, e: b}))); }
+}
+/* أقرب مكان فاضي بنفس المدة: قبل أو بعد */
+export function freeBefore(s, e) { const d = e - s; let b = e; for (let i = 0; i < 40; i++) { const c = clash(b - d, b); if (!c.length) return [b - d, b]; b = Math.min(...c.map(x => x.s)); } return [s, e]; }
+export function freeAfter(s, e) { const d = e - s; let a = s; for (let i = 0; i < 40; i++) { const c = clash(a, a + d); if (!c.length) return [a, a + d]; a = Math.max(...c.map(x => x.e)); } return [s, e]; }
+export function drop(x) { if (x.k === 'w') { S.skip[x.id] = 1; save(); } else if (x.id === 'timer') { S.timer = null; save(); } else delE(x.id); }
+/* تعديل موعد من الجدول يصير نسخة لهاليوم بس */
+export function change(x, ch) { if (x.k === 'w') { S.skip[x.id] = 1; const {id, k, fix, ...base} = x; addE({...base, k: 'p', ...ch}); save(); } else setE(x.id, ch); }
+
+/* ---------- رتب يومي ----------
+   الثابت (محاضرة، امتحان، صلاة) يتم بمكانه. اللي ياي يتأخر بس على قد الحاجة، واللي ما يسع ينتقل لباجر.
+   missed: مواعيد طافت وما صارت، يختارها الشخص. */
+export function rearrange(n = now(), missed = []) {
+  const day = dayOf(n), end = (day + 1) * DAY, L = between(n, end, true).filter(x => x.k !== 't'), late = log.filter(x => missed.includes(x.id)).map(x => ({...x}));
+  const go = x => x.k === 'p' && !x.fix && x.s > n && !missed.includes(x.id), fixed = L.filter(x => !go(x) && !missed.includes(x.id)), move = late.concat(L.filter(go));
+  const block = fixed.map(x => [x.s - roadOf(x), x.e]); for (const p of P.points(day)) block.push([p.s, p.s + 20]); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) block.push([v.s - 30, v.s + 120]); }
+  const out = [], B = union(block.filter(b => b[1] > n)); let t = Math.ceil(n / 5) * 5;
+  for (const x of move) {
+    const len = x.e - x.s, r = roadOf(x); let s = Math.max(t + r, x.s); for (let i = 0; i < 60; i++) { const h = B.find(b => s - r < b[1] && s + len > b[0]); if (!h) break; s = h[1] + r; }
+    if (s + len > end && x.c !== 'sleep' || s >= end) { out.push({x, s: x.s + DAY, e: x.e + DAY, tom: 1}); continue; } out.push({x, s, e: s + len}); t = s + len;
+  }
+  return out.filter(o => o.s !== o.x.s);
+}
+/* مواعيد اليوم اللي طافت أو وقتها الحين، عشان يختار شنو ما صار منها */
+export const passed = (n = now()) => log.filter(x => x.k === 'p' && dayOf(x.s) === dayOf(n) && x.s < n && x.c !== 'sleep').sort((a, b) => a.s - b.s);

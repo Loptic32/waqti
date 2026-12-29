@@ -1,0 +1,39 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o"></pre>
+<script src="sentences.js"></script><script src="sentences-hard.js"></script><script src="sentences-fresh.js"></script><script src="../understand/understand.js"></script>
+<script>
+const DEF=['أكل ومطاعم','قهوة','بقالة','بنزين ومواصلات','فواتير','تسوق','صحة','ترفيه'];
+const S={cats:[...DEF.map((name,i)=>({id:'c'+i,name})),{id:'other',name:'أخرى'}],methods:[{id:'cash',name:'كاش'},{id:'knet',name:'كي نت'}],lastP:'cash',items:[]};
+const now=new Date(2026,11,29,14,20);const nm=id=>id?S.cats.find(c=>c.id===id).name:'؟';
+const clean=s=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه');
+const L=[];let ok=0,ask=0,bad=0;
+for(const [t,e] of SENT){let r;try{r=Understand(t,S,now)}catch(x){L.push('CRASH '+t+' '+x.stack);bad++;continue}
+ const show=r.items?r.items.map(i=>`${(i.a/1000).toFixed(3)} | ${nm(i.c)} | ${i.n} | -${i.back} | ${i.p}${i.ask?' | يسأل:'+i.ask:''}`).join('  ++  '):r.kind;
+ let st='ok';
+ if(e==='x')st=r.kind==='expense'?'BAD':'ok';
+ else if(e==='?')st=r.items&&r.items[0].ask==='price'?'ok':'BAD';
+ else if(!r.items||r.items.length!==e.length)st='BAD';
+ else e.forEach((x,k)=>{const i=r.items[k],back=x[3]==='thu'?5:x[3]==='sat'?3:(x[3]||0);
+  const why=[];if(i.ask==='price')why.push('ask');else if(i.a!==x[0])why.push('price');
+  if(i.c===null)why.push('ask');else if(!x[1].includes(i.c))why.push('cat');
+  if(i.back!==back)why.push('date');if(x[4]&&i.p!==x[4])why.push('pay');
+  for(const w of x[2])if(!clean(i.n).includes(clean(w)))why.push('note:'+w);if(i.n.length>30)why.push('long');
+  const real=why.filter(w=>w!=='ask');if(real.length)st='BAD '+real.join(',');else if(why.length&&st==='ok')st=x[1].length?'ASK':'ok';});
+ if(st==='ok')ok++;else if(st==='ASK')ask++;else bad++;
+ L.push(st+' :: '+t+'  =>  '+show)}
+L.unshift(`sentences ${SENT.length}: right ${ok}, asks ${ask}, wrong ${bad}`);
+/* كل الأسعار من 0.050 لين 199.950، مكتوبة بأكثر من طريقة */
+const U=['','واحد','اثنين','ثلاثة','أربعة','خمسة','ستة','سبعة','ثمانية','تسعة','عشرة','احدعش','اثنعش','ثلاثطعش','أربعطعش','خمسطعش','ستطعش','سبعطعش','ثمنطعش','تسعطعش'],TN=['','','عشرين','ثلاثين','أربعين','خمسين','ستين','سبعين','ثمانين','تسعين'],HN=['','مية','ميتين','ثلاثمية','أربعمية','خمسمية','ستمية','سبعمية','ثمانمية','تسعمية'];
+const w99=n=>n<20?U[n]:(n%10?U[n%10]+' و':'')+TN[n/10|0];const say=n=>[n>=100?HN[n/100|0]:'',n%100?w99(n%100):''].filter(Boolean).join(' و');
+const kd=n=>n===1?'دينار':n===2?'دينارين':say(n)+(n<=10?' دنانير':' دينار');
+let n=0,w=[];
+const chk=(s,a)=>{n++;const r=Understand(s,S,now);const g=r.items&&r.items.length===1&&!(r.items[0].ask==='price')?r.items[0].a:-1;if(g!==a)w.push(w.length<14?s+' => '+g+' want '+a:'')};
+for(let k=0;k<200;k++)for(let f=0;f<1000;f+=50){const a=k*1000+f;if(!a)continue;
+ const words=k?kd(k)+(f?' و'+say(f)+' فلس':''):say(f)+' فلس';chk('صرفت '+words+' على غدا',a);chk('غدا ب'+words,a);
+ if(k)chk('شريت قهوة ب '+k+' دينار'+(f?' و '+f+' فلس':''),a);
+ chk('بنزين '+(a/1000).toFixed(3),a);chk('صرفت '+(a/1000).toFixed(3).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]).replace('.','٫')+' على غدا',a);
+ if(k&&f>=100)chk('غدا '+kd(k)+' و'+say(f),a);
+ if(k&&f===500)chk('غدا ب'+kd(k)+' ونص مع زوجتي',a);if(k&&f===250)chk('غدا ب'+kd(k)+' وربع',a);if(k&&f===750)chk('غدا ب'+kd(k+1)+' إلا ربع',a);
+ if(k&&k<100&&f>=100&&k>2)chk('غدا ب'+say(k)+' و'+say(f),a);}
+L.unshift(`prices ${n}: wrong ${w.length}`,...w.filter(Boolean));
+document.getElementById('o').textContent=L.join('\n');
+</script>

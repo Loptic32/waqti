@@ -1,0 +1,4 @@
+<!DOCTYPE html><meta charset="utf-8"><pre id="o"></pre><script src="../understand/understand.js"></script><script>
+const S={cats:[['c0','أكل ومطاعم'],['c1','قهوة'],['c7','ترفيه'],['k1','الديوانية'],['k2','العيال'],['other','أخرى']].map(([id,name])=>({id,name})),methods:[{id:'cash',name:'كاش'},{id:'knet',name:'كي نت'}],lastP:'knet',items:[{n:'اشتراك النادي',c:'c7'}]};
+const L=[];for(const t of ['قطية الديوانية خمس دنانير','اشتراك النادي 25 دينار','دفعت للنادي عشرين دينار','ملابس العيال 12 دينار','بنزين بخمسة']){const i=Understand(t,S,new Date(2026,11,29)).items[0];L.push(t+' => '+i.a+' '+(i.c?S.cats.find(c=>c.id===i.c).name:'يسأل')+' | '+i.n+' | '+i.p)}
+document.getElementById('o').textContent=L.join('\n')</script>

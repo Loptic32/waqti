@@ -1,0 +1,49 @@
+/* التشغيل والتنقل بين الصفحات */
+import {$, now, today, iso, weekOf, fromIso, clock} from './util.js';
+import {S, load, save, onChange, full} from './store.js';
+import {theme, scene, setPart, onRoute, go, back, refresh, layers, popLayer, toast, I, micI, motion} from './ui.js';
+import * as T from './pages/today.js'; import * as W from './pages/week.js'; import * as SU from './pages/subjects.js'; import * as E from './pages/exam.js'; import * as G from './pages/goals.js'; import * as ST from './pages/settings.js'; import * as A from './pages/start.js';
+import * as V from './voice.js'; import * as M from './money.js'; import * as N from './alerts.js'; import {openItem, addItem, fillGap} from './forms.js'; import {download} from './backup.js'; import {cat, settle} from './line.js'; import {addE, snap} from './store.js'; import {sheet} from './ui.js'; import {kd, span} from './util.js';
+
+const page = $('#page');
+const R = [[/^#\/?$/, () => T.render(page), 0], [/^#\/day(?:\/(\d{4}-\d\d-\d\d))?$/, m => T.dayPage(page, m[1]), 0], [/^#\/fill$/, () => T.fillPage(page), 0], [/^#\/week(?:\/(\d{4}-\d\d-\d\d))?$/, m => W.render(page, m[1]), 1], [/^#\/subs(?:\/(\w+))?$/, m => SU.render(page, m[1]), 2], [/^#\/syl$/, () => SU.syllabus(page), 2], [/^#\/exam\/(\w+)(?:\/(at|n))?$/, m => E.render(page, m[1], m[2]), 2], [/^#\/goals$/, () => G.render(page), 3], [/^#\/goal(?:\/(big))?$/, m => G.add(page, m[1]), 3], [/^#\/big\/(\w+)$/, m => G.bigPage(page, m[1]), 3],
+  [/^#\/set$/, () => ST.render(page), -1], [/^#\/look$/, () => ST.look(page), -1], [/^#\/alerts$/, () => ST.alerts(page), -1], [/^#\/pray$/, () => ST.prayPage(page), -1], [/^#\/secs$/, () => ST.secsPage(page), -1], [/^#\/apps$/, () => ST.apps(page), -1]];
+const NAV = [['day', 'اليوم', '#/'], ['cal', 'الأسبوع', '#/week'], 0, ['book', 'موادي', '#/subs'], ['goal', 'أهدافي', '#/goals']];
+const nav = on => { $('#nav').innerHTML = NAV.map((x, i) => x ? `<button data-go="${x[2]}" class="${(i > 2 ? i - 1 : i) === on ? 'on' : ''}" ${(i > 2 ? i - 1 : i) === on ? 'aria-current="page"' : ''}>${I(x[0], 24, 'currentColor', (i > 2 ? i - 1 : i) === on ? 2.5 : 1.9)}<span>${x[1]}</span></button>` : `<button class="mic" data-mic aria-label="قول شنو سويت أو صرفت">${micI(30, 'var(--aink)')}</button>`).join(''); };
+let shown = '';
+function render(fresh) {
+  theme(); page.onclick = null; if (!S.ready) { $('#nav').hidden = true; $('#scene').hidden = false; scene(); if (shown !== 'start') page.scrollTop = 0; shown = 'start'; return A.render(page); }
+  $('#nav').hidden = false; const h = location.hash || '#/', y = page.scrollTop, r = R.find(x => x[0].test(h)) || R[0], m = r[0].exec(h) || ['']; const ex = /^#\/exam\/(\w+)(?:\/(at|n))?$/.exec(h);
+  V.setCtx(async (t, n) => ex && await V.examCtx(ex[1], ex[2], t, n) || await V.alertsAny(t, n)); nav(r[2]); $('#scene').hidden = r !== R[0]; if (r === R[0]) scene(); r[1](m); if (fresh || shown !== h) page.scrollTop = 0; else page.scrollTop = y; shown = h; motion();
+}
+onRoute(render);
+const ACT = {
+  now: () => T.nowSheet(), re: () => T.reSheet(), add: b => addItem(b.dataset.day ? +b.dataset.day : undefined), backup: () => download(), masarif: () => ST.openApp('masarif'), dama: () => ST.openApp('dama'),
+  morn: () => { S.seen.morn = iso(today()); save(); go('#/day'); }, week: () => { S.seen.week = iso(weekOf(today())); save(); go('#/week/' + iso(weekOf(today()) - 7)); },
+  lost: () => { const L = M.lost(); sheet('مصاريف مو موجودة بـ«مصاريفي»', `<p class="sub" style="line-height:1.5;margin-bottom:10px">سجلتها من «وقتي»، والحين مو موجودة. يمكن رجّعت نسخة قديمة هناك. ترجع؟</p>${L.slice(-6).map(i => `<div class="line"><b class="fx">${M.catName(i.c)}</b><span class="sub num">${i.d.slice(8)}/${i.d.slice(5, 7)}</span><b class="num">${kd(i.a)}</b></div>`).join('')}<button class="big" data-q="1" style="margin-top:12px">رجّعها</button><button class="alt" data-q="0" style="margin-top:9px">لا، انسها</button>`, b => b.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (q) { M.bringBack(q.dataset.q === '1'); popLayer(); refresh(); } })); }};
+document.addEventListener('click', e => {
+  const q = s => e.target.closest(s); let b;
+  if (b = q('[data-mic]')) { e.preventDefault(); return V.open(); }
+  if ((b = q('[data-go]')) && !q('#vb')) return go(b.dataset.go); if (q('[data-back]')) return back();
+  if (b = q('[data-gap]')) { const [s, f] = b.dataset.gap.split(',').map(Number); return fillGap(s, f); }
+  if ((b = q('[data-g][data-c]')) && b.closest('#page')) { const [s, f] = b.dataset.g.split(',').map(Number), u = snap(); addE({s, e: f, c: b.dataset.c, n: '', k: 'l'}); return toast(`${cat(b.dataset.c).n}، ${span(f - s)}`, 'تراجع', u); }
+  if (b = q('[data-item]')) return openItem(b.dataset.item, +b.dataset.day); if (b = q('[data-act]')) ACT[b.dataset.act]?.(b);
+  if (q('.sc0') || e.target.id === 'vb' || q('.hd')) V.shut();
+});
+/* ارتفاع الكيبورد */
+const vv = window.visualViewport, kb = () => { const k = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; document.documentElement.style.setProperty('--kb', (k > 80 ? k : 0) + 'px'); if (scrollY) scrollTo(0, 0); }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb);
+let wide = innerWidth; addEventListener('resize', () => { const w = innerWidth !== wide; wide = innerWidth; if (!$('#voice').hidden || !$('#sheet').hidden) return; if (w) refresh(); else T.fit(); });
+/* الصفحات اللي تتحدث بروحها. الباجي ممكن يكون فيه كلام قاعد ينكتب */
+const live = () => /^(#\/?|#\/(day|week|fill|subs|goals|set|apps|pray).*)?$/.test(location.hash) && $('#sheet').hidden && $('#voice').hidden;
+
+/* كل دقيقة: الساعة، والمشهد، والتنبيه اللي وصل وقته */
+let min = 0; function tick() { const n = now(); if (n === min) return; const was = min; min = n; settle(); N.tick(a => toast(a.b + (a.x ? '، ' + a.x : ''), '', null, 9000)); const c = $('#clk'); if (setPart()) { theme(); } if (!was) return; if (!$('#voice').hidden) { const v = $('#voice #clk'); if (v) v.textContent = clock(n); } if (live()) refresh(); else if (c) c.textContent = clock(n); }
+(async () => {
+  await load(); settle(); const n = M.sync(); if (!location.hash) history.replaceState('root', '', location.pathname + location.search + '#/'); render(true); document.body.dataset.ready = 1;
+  if (n) toast(`انتقلت ${n} من مصاريفك لـ«مصاريفي»`); onChange(() => { if (!layers() || !$('#sheet').hidden || !$('#voice').hidden) refresh(); if (full) toast('التلفون مليان، ما قدرت أحفظ. فضّي مساحة.'); });
+  setInterval(tick, 5000); min = now(); N.start(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { M.sync(); tick(); if (live()) refresh(); } });
+  addEventListener('storage', e => { if (e.key === M.MKEY && live()) refresh(); });
+  /* اختصارات الأيقونة */
+  const d = new URLSearchParams(location.search).get('do'); if (d && S.ready) { history.replaceState('root', '', location.pathname + '#/'); if (d === 'mic') V.open(); if (d === 'timer') T.nowSheet(); if (d === 'week') go('#/week'); if (d === 'masarif') ST.openApp('masarif'); }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') { try { const g = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; g.active?.postMessage('ensure'); navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('#/')) go(e.data); }); } catch (e) { console.warn('sw', e.message); } }
+})();

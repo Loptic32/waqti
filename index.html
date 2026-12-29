@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>وقتي</title>
+<meta name="theme-color" content="#8FB9D4">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="js/boot.js"></script>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="وقتي">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <div id="scene" aria-hidden="true"></div>
+  <main id="page"></main>
+  <section id="voice" hidden aria-label="المايك"><div class="sc0" aria-hidden="true"></div><div class="hd"></div><div id="vb"></div></section>
+  <nav id="nav" hidden aria-label="الصفحات"></nav>
+  <div id="sheet" hidden></div>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+</div>
+<noscript>افتح البرنامج من Chrome أو Safari.</noscript>
+<script src="understand/hear.js"></script>
+<script src="understand/understand.js"></script>
+<script src="understand/timelog.js"></script>
+<script src="understand/exam.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

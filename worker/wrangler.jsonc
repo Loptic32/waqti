@@ -1,0 +1,11 @@
+{
+  // ما انشر للحين. النشر يسويه صاحب الحساب بعد ما يوافق. الخطوات بملف README
+  "name": "waqti-alerts",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "waqti-alerts", "database_id": "ينحط بعد إنشاء القاعدة" }],
+  "vars": { "ORIGINS": "https://loptic32.github.io", "MAX": "20" }
+}

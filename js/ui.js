@@ -1,0 +1,92 @@
+/* القطع المشتركة: الشكل، المشهد، البطاقات، الأسئلة، الورقة اللي تطلع من تحت */
+import {$, $$, esc, now, pad, dayOf, clock, dayText, clamp} from './util.js';
+import {I, micI, C, CD, PL, LOOKS, DUSK} from './data.js';
+import {S} from './store.js';
+import * as P from './pray.js'; import * as L from './line.js'; import {hijri, hijriText, moonPic} from './hijri.js';
+
+/* ---------- الشكل ---------- */
+export let part = 'duhr', T = LOOKS.a;
+export const setPart = () => { const p = P.part(now()), ch = p !== part; part = p; return ch; };
+export function theme() {
+  setPart(); T = LOOKS[S.look]; const X = S.look === 'a' && part === 'maghrib' ? {...T, ...DUSK} : T, r = document.documentElement, v = X.v;
+  for (const k in v) r.style.setProperty('--' + k, v[k]);
+  r.style.setProperty('--inner', X.inner); r.style.setProperty('--bar', X.bar); r.style.setProperty('--f', T.f); r.dataset.look = S.look; r.dataset.part = part;
+  r.style.setProperty('--field', S.look === 'b' ? 'rgba(255,255,255,.08)' : '#fff'); r.style.setProperty('--sheet', S.look === 'b' ? '#15132B' : S.look === 'c' ? '#FFF7E9' : part === 'maghrib' ? '#FFF6F0' : '#F3F9FD'); r.style.setProperty('--card2', S.look === 'b' ? '#150B33' : '#fff');
+  r.style.setProperty('--scr', S.look === 'c' ? 'rgba(30,16,4,.82)' : S.look === 'b' ? 'rgba(5,5,12,.75)' : part === 'maghrib' ? 'rgba(74,16,48,.74)' : 'transparent'); r.style.colorScheme = S.look === 'b' ? 'dark' : 'light'; $('meta[name=theme-color]').content = X.bar;
+}
+export const solid = () => !!T.solid;
+const icOf = k => (L.cat(k) || {}).ic || k;
+export const icon = k => k in C && !L.sec(k) ? k : icOf(k);
+export const col = k => { const i = icon(k); return solid() ? C[i] || 'var(--acc)' : CD[i] || 'var(--acc)'; };
+export function badge(k, s = 42) {
+  const i = icon(k); if (S.look === 'b' && i in PL) return `<span class="bd" style="width:${s}px;height:${s}px;background:url(art/b-k${PL[i]}.webp) center/112%"></span>`;
+  return `<span class="bd" style="width:${s}px;height:${s}px;border-radius:${S.look === 'c' ? 8 : s * .32}px;background:${solid() ? col(k) : `color-mix(in srgb,${col(k)} 24%,transparent)`}">${I(i, s * .56, solid() ? '#fff' : col(k), 2.1)}</span>`;
+}
+
+/* ---------- المشهد ---------- */
+export const sceneArt = () => S.look === 'b' ? 'b-sky' : S.look + '-' + part;
+const still = () => `background-image:url(art/${sceneArt()}.webp)`;
+const moon = () => S.look === 'b' ? `<img class="mn" alt="" src="art/b-m${pad(moonPic(dayOf(now())))}.webp">` : '';
+export const frame = () => `<div class="fr" style="${still()}">${moon()}</div>`;
+let cur = '';
+export function scene() {
+  const el = $('#scene'), k = sceneArt() + (S.look === 'b' ? hijri(dayOf(now())).d : ''); if (k !== cur) { cur = k; const v = '<video muted playsinline disablepictureinpicture preload="auto" tabindex="-1" aria-hidden="true"></video>'; el.innerHTML = `<div class="fr" style="${still()}">${v}${v}${moon()}</div>`; join($$('video', el)); } motion();
+}
+/* وصلة التكرار: نفس المقطع مرتين، والثاني يبدي فوق الأول ويبين شوي شوي قبل ما يخلص، فما تطلع نقزة. مو موجود = الصورة الثابتة تتم */
+const FADE = .6; let live = null;
+function join([a, b]) {
+  live = a;
+  for (const [v, o] of [[a, b], [b, a]]) {
+    v.muted = true;
+    v.addEventListener('playing', () => { v.classList.add('on'); if (!o.getAttribute('src')) o.src = v.src; });
+    v.addEventListener('error', () => { v.hidden = true; });
+    v.addEventListener('timeupdate', () => { if (v !== live || v.paused || !(v.duration - v.currentTime < FADE + .15) || !o.isConnected || o.readyState < 2) return; live = o; o.style.zIndex = 1; v.style.zIndex = 0; o.currentTime = 0; o.play().then(() => setTimeout(() => { if (live === o) { v.pause(); v.classList.remove('on'); } }, FADE * 1000 + 80)).catch(() => {}); });
+    v.addEventListener('ended', () => { if (v === live) { v.currentTime = 0; v.play().catch(() => {}); } });
+  }
+}
+/* المقطع يوقف: الصفحة مخفية، أو طلب تقليل الحركة، أو البطارية ضعيفة، أو مو صفحة اليوم */
+let low = false; const calm = matchMedia('(prefers-reduced-motion: reduce)');
+export function motion() {
+  const V = $$('#scene video'); if (!V.length) return; const v = live = V.includes(live) ? live : V[0], ok = !document.hidden && !calm.matches && !low && !navigator.connection?.saveData && !$('#scene').hidden && $('#voice').hidden;
+  if (!ok) { for (const x of V) { x.pause(); if (calm.matches || low) x.classList.remove('on'); } return; } if (!v.getAttribute('src')) v.src = `art/${sceneArt()}.mp4`; const p = v.play(); if (p) p.catch(() => {});
+}
+calm.addEventListener?.('change', motion); document.addEventListener('visibilitychange', motion);
+navigator.getBattery?.().then(b => { const f = () => { low = !b.charging && b.level <= .2; motion(); }; b.addEventListener('levelchange', f); b.addEventListener('chargingchange', f); f(); }).catch(() => {});
+
+/* ---------- قطع ---------- */
+export const HC = () => S.look === 'c' ? ['#FFF7E8', '0 1px 8px #2a1400c0,0 0 3px #2a140080'] : S.look === 'b' ? ['#fff', '0 1px 8px #000'] : part === 'duhr' || part === 'asr' ? ['#0A2C47', '0 0 10px #ffffff70'] : part === 'maghrib' ? ['#fff', '0 1px 10px #4a1030b0'] : ['#fff', '0 1px 10px #000a'];
+export const hdr = gear => { const n = now(), [c, s] = HC(), d = dayOf(n); return `<div class="hdr" style="color:${c};text-shadow:${s}"><div><b class="d">${dayText(d)}</b><div class="h">${hijriText(d)}</div></div><div><b class="num c" id="clk" style="display:block;text-align:left">${clock(n)}</b>${gear ? `<button class="gear" data-go="#/set" aria-label="الإعدادات">${I('gear', 25, c, 2)}</button>` : ''}</div></div>`; };
+export const row = (e, b, c, x = '', s = 40) => `<button class="row" ${x}>${badge(e.c, s)}<div class="fx"><div class="t ell" style="font-size:17.5px;line-height:1.3">${esc(L.label(e))}</div><div class="sub ell" style="font-size:15px;line-height:1.3">${esc(b)}</div></div><b class="num" style="font-size:18px">${c}</b></button>`;
+export const bar = (p, c = '', h = '') => `<div class="bar" style="${h}"><i style="width:${clamp(p, 0, 100)}%;${c ? 'background:' + c : ''}"></i></div>`;
+export const opt = (a, b, on, multi, x = '') => `<button type="button" class="opt${on ? ' on' : ''}${multi ? ' mu' : ''}" ${x} role="${multi ? 'checkbox' : 'radio'}" aria-checked="${!!on}"><span class="k">${on ? I('ok', 15, 'var(--aink)', 3.4) : ''}</span><span class="fx"><b>${esc(a)}</b>${b ? `<span class="sub">${esc(b)}</span>` : ''}</span></button>`;
+export const ask = (q, o, two = 1, after = '') => `<div class="card ask"><b>${esc(q)}</b><div class="${two ? 'g2' : 'g1'}">${o.join('')}</div>${after}</div>`;
+export const hint = x => `<button class="hint" data-mic style="width:100%">${micI(20, 'var(--acc)')}<span>${x}</span></button>`;
+export const top = (a, b = '', back) => `<div class="top r" style="gap:8px">${back ? `<button data-back aria-label="رجوع" style="width:40px;height:44px;display:grid;place-items:center;margin-inline-start:-12px;flex:none">${I('back', 26, 'currentColor', 2.6)}</button>` : ''}<div class="fx"><b>${esc(a)}</b>${b ? `<div class="sub">${esc(b)}</div>` : ''}</div></div>`;
+export const tog = (on, x) => `<button ${x} class="${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" style="padding:8px 0;flex:none"><span class="tog"><i></i></span></button>`;
+export const inner = (x = '') => `<div class="inner" style="position:fixed;inset:0;max-width:480px;margin:0 auto">${x}</div>`;
+export const chipList = (list, on, attr) => `<div class="cx">${list.map(([v, n]) => `<button type="button" class="${v === on ? 'on' : ''}" ${attr}="${esc(v)}">${esc(n)}</button>`).join('')}</div>`;
+export const stars = () => S.look === 'b' ? `<i style="background:linear-gradient(rgba(7,7,15,.35),rgba(7,7,15,.6)),url(art/b-sky.webp) 50% 100%/210%"></i>` : '';
+
+/* ---------- الطبقات: الورقة والمايك. زر الرجوع مال التلفون يسكرهم ---------- */
+const stack = []; let skip = 0;
+export const pushLayer = close => { history.pushState({ov: stack.length + 1}, ''); stack.push(close); };
+export const popLayer = () => { if (stack.length) { const f = stack.pop(); skip++; history.back(); f(); } };
+export const layers = () => stack.length;
+export const dropLayers = () => { while (stack.length) stack.pop()(); };
+addEventListener('popstate', () => { if (skip) { skip--; return; } if (stack.length) stack.pop()(); else render(true); });
+let shClose = null;
+/* ورقة: html ثم f(عنصر، سكّر) تركب الأزرار */
+export function sheet(title, html, f, onClose) {
+  const el = $('#sheet'), open = !el.hidden; el.innerHTML = `<div class="bx" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3><span>${esc(title)}</span><button data-x aria-label="سكّر">${I('x', 24, 'currentColor', 2.4)}</button></h3>${html}</div>`; el.hidden = false;
+  if (!open) pushLayer(() => { el.hidden = true; el.innerHTML = ''; const c = shClose; shClose = null; c && c(); }); shClose = onClose || null;
+  el.onclick = e => { if (e.target === el || e.target.closest('[data-x]')) popLayer(); }; f && f($('.bx', el), popLayer);
+}
+let tt = 0;
+export function toast(msg, act, f, ms = 4500) { const el = $('#toast'); el.innerHTML = `<span>${esc(msg)}</span>${act ? `<button>${esc(act)}</button>` : ''}`; el.hidden = false; clearTimeout(tt); if (act) $('button', el).onclick = () => { el.hidden = true; f(); }; tt = setTimeout(() => { el.hidden = true; }, ms); }
+
+/* ---------- التنقل ---------- */
+let render = () => {}; export const onRoute = f => { render = f; };
+export function go(h) { const had = stack.length; if (had) { dropLayers(); history.replaceState(null, '', h); render(true); } else if (location.hash === h) render(true); else { history.pushState(null, '', h); render(true); } }
+export const refresh = () => render(false);
+export const back = () => { if (history.length > 1 && history.state !== 'root') history.back(); else { history.replaceState('root', '', '#/'); render(true); } };
+export { I, micI };
