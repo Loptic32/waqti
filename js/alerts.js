@@ -13,6 +13,7 @@ export function plan(n = now(), daysN = 14) {
     if (q.night) put(d * DAY + q.nightAt, 'عبّي الوقت المجهول', 'دقيقة وحدة، وتعرف وين راح يومك', '#/fill', 'n' + d);
     if (q.morn) { const A = L.dayList(d).filter(e => e.k !== 'r' && e.k !== 'pr' && e.s > d * DAY + 360), h = S.hw.filter(z => !z.done && z.due === iso(d)).length; if (A.length || h) put(d * DAY + 390, 'صباح الخير', [A.length ? `${cnt(A.length, 'موعد واحد', 'موعدين', 'مواعيد', 'موعد')}، أولها ${L.label(A[0])} ${clock(A[0].s)}` : '', h ? cnt(h, 'واجب واحد', 'واجبين', 'واجبات', 'واجب') : ''].filter(Boolean).join('، '), '#/day', 'm' + d); }
   }
+  if (S.timer?.end) put(S.timer.end, `خلص وقت ${L.label(S.timer)}`, `صارلك ${spanN(S.timer.end - S.timer.s)}. خلصت ولا تكمل؟`, '#/', 'tend');
   if (S.timer && q.timer) { const lim = {sleep: 660, study: 240, work: 600, uni: 420}[S.timer.c] || 180; put(S.timer.s + lim, `للحين ${L.label(S.timer)}؟`, 'المؤقت شغال من ' + spanN(lim), '#/', 'timer'); }
   return o.sort((a, b) => a.t - b.t).slice(0, 200);
 }

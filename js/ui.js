@@ -2,7 +2,7 @@
 import {$, $$, esc, now, pad, dayOf, clock, dayText, clamp} from './util.js';
 import {I, micI, C, CD, PL, LOOKS, DUSK, isEmo, toneOf, EMO} from './data.js';
 import {S} from './store.js';
-import * as P from './pray.js'; import * as L from './line.js'; import {hijri, hijriText, moonPic} from './hijri.js';
+import * as P from './pray.js'; import * as L from './line.js'; import {hijri, hijriText, moonPic, moonPct} from './hijri.js';
 
 /* ---------- الشكل ---------- */
 export let part = 'duhr', T = LOOKS.a;
@@ -11,7 +11,7 @@ export function theme() {
   setPart(); T = LOOKS[S.look]; const X = S.look === 'a' && part === 'maghrib' ? {...T, ...DUSK} : T, r = document.documentElement, v = X.v;
   for (const k in v) r.style.setProperty('--' + k, v[k]);
   r.style.setProperty('--inner', X.inner); r.style.setProperty('--bar', X.bar); r.style.setProperty('--f', T.f); r.dataset.look = S.look; r.dataset.part = part;
-  r.style.setProperty('--field', S.look === 'b' ? 'rgba(255,255,255,.08)' : '#fff'); r.style.setProperty('--sheet', S.look === 'b' ? '#15132B' : S.look === 'c' ? '#FFF7E9' : part === 'maghrib' ? '#FFF6F0' : '#F3F9FD'); r.style.setProperty('--card2', S.look === 'b' ? '#150B33' : '#fff');
+  r.style.setProperty('--field', S.look === 'b' ? 'rgba(255,255,255,.08)' : '#fff'); r.style.setProperty('--sheet', S.look === 'b' ? '#15132B' : S.look === 'c' ? '#FFF7E9' : part === 'maghrib' ? '#FFF6F0' : '#F3F9FD'); r.style.setProperty('--card2', S.look === 'b' ? '#150B33' : '#fff'); r.style.setProperty('--pn', S.look === 'b' ? '#0D0C1C' : S.look === 'c' ? '#F3E9D8' : part === 'maghrib' ? '#FBEFE8' : '#EAF3F9');
   r.style.setProperty('--scr', S.look === 'c' ? 'rgba(30,16,4,.82)' : S.look === 'b' ? 'rgba(5,5,12,.75)' : part === 'maghrib' ? 'rgba(74,16,48,.74)' : 'transparent'); r.style.colorScheme = S.look === 'b' ? 'dark' : 'light'; $('meta[name=theme-color]').content = X.bar;
 }
 export const solid = () => !!T.solid;
@@ -35,16 +35,21 @@ let cur = '';
 export function scene() {
   const el = $('#scene'), k = sceneArt() + (S.look === 'b' ? hijri(dayOf(now())).d : ''); if (k !== cur) { cur = k; const v = '<video muted playsinline disablepictureinpicture preload="auto" tabindex="-1" aria-hidden="true"></video>'; el.innerHTML = `<div class="fr" style="${still()}">${v}${v}${moon()}</div>`; join($$('video', el)); } motion();
 }
-/* وصلة التكرار: نفس المقطع مرتين، والثاني يبدي فوق الأول ويبين شوي شوي قبل ما يخلص، فما تطلع نقزة. مو موجود = الصورة الثابتة تتم */
-const FADE = .6; let live = null;
+/* التكرار: المقطع نفسه دورة كاملة، آخره يركب على أوله. نسختين منه: لما تخلص وحدة تتم واقفة على آخر لقطة لين الثانية تشتغل فعلاً، فما تبين وصلة ولا سواد. مو موجود = الصورة الثابتة تتم */
+let live = null;
+/* ننطر أول لقطة تنرسم فعلاً. «playing» تجي قبلها أحياناً، وتطلع لمحة سودة */
+const drawn = (v, f) => v.requestVideoFrameCallback ? v.requestVideoFrameCallback(f) : setTimeout(f, 120);
 function join([a, b]) {
   live = a;
   for (const [v, o] of [[a, b], [b, a]]) {
     v.muted = true;
-    v.addEventListener('playing', () => { v.classList.add('on'); if (!o.getAttribute('src')) o.src = v.src; });
+    v.addEventListener('playing', () => { if (v !== live) return; drawn(v, () => { if (v !== live || !v.isConnected) return; v.style.zIndex = 1; o.style.zIndex = 0; v.classList.add('on'); if (!o.getAttribute('src')) o.src = v.src; else if (o.readyState >= 2) setTimeout(() => o.classList.add('on'), 700); }); });
+    v.addEventListener('loadeddata', () => { if (v !== live) setTimeout(() => v.classList.add('on'), 700); });
     v.addEventListener('error', () => { v.hidden = true; });
-    v.addEventListener('timeupdate', () => { if (v !== live || v.paused || !(v.duration - v.currentTime < FADE + .15) || !o.isConnected || o.readyState < 2) return; live = o; o.style.zIndex = 1; v.style.zIndex = 0; o.currentTime = 0; o.play().then(() => setTimeout(() => { if (live === o) { v.pause(); v.classList.remove('on'); } }, FADE * 1000 + 80)).catch(() => {}); });
-    v.addEventListener('ended', () => { if (v === live) { v.currentTime = 0; v.play().catch(() => {}); } });
+    v.addEventListener('ended', () => {
+      if (v !== live) return; if (o.hidden || o.readyState < 2) { v.currentTime = 0; v.play().catch(() => {}); return; }
+      live = o; o.play().then(() => drawn(o, () => { v.currentTime = 0; })).catch(() => { live = v; v.currentTime = 0; v.play().catch(() => {}); });
+    });
   }
 }
 /* المقطع يوقف: الصفحة مخفية، أو طلب تقليل الحركة، أو البطارية ضعيفة، أو مو صفحة اليوم */
@@ -58,7 +63,7 @@ navigator.getBattery?.().then(b => { const f = () => { low = !b.charging && b.le
 
 /* ---------- قطع ---------- */
 export const HC = () => S.look === 'c' ? ['#FFF7E8', '0 1px 8px #2a1400c0,0 0 3px #2a140080'] : S.look === 'b' ? ['#fff', '0 1px 8px #000'] : part === 'duhr' || part === 'asr' ? ['#0A2C47', '0 0 10px #ffffff70'] : part === 'maghrib' ? ['#fff', '0 1px 10px #4a1030b0'] : ['#fff', '0 1px 10px #000a'];
-export const hdr = gear => { const n = now(), [c, s] = HC(), d = dayOf(n); return `<div class="hdr" style="color:${c};text-shadow:${s}"><div><b class="d">${dayText(d)}</b><div class="h">${hijriText(d)}</div></div><div><b class="num c" id="clk" style="display:block;text-align:left">${clock(n)}</b>${gear ? `<button class="gear" data-go="#/set" aria-label="الإعدادات">${I('gear', 25, c, 2)}</button>` : ''}</div></div>`; };
+export const hdr = gear => { const n = now(), [c, s] = HC(), d = dayOf(n); return `<div class="hdr" style="color:${c};text-shadow:${s}"><div><b class="d">${dayText(d)}</b><div class="h">${hijriText(d)}</div>${gear && S.look === 'b' ? `<div class="h" style="font-size:15px;opacity:.86">قمر الليلة <span class="num">${moonPct(d)}%</span></div>` : ''}</div><div><b class="num c" id="clk" style="display:block;text-align:left">${clock(n)}</b>${gear ? `<button class="gear" data-go="#/set" aria-label="الإعدادات">${I('gear', 25, c, 2)}</button>` : ''}</div></div>`; };
 export const row = (e, b, c, x = '', s = 40) => `<button class="row" ${x}>${badge(e.c, s)}<div class="fx"><div class="t ell" style="font-size:17.5px;line-height:1.3">${esc(L.label(e))}</div><div class="sub ell" style="font-size:15px;line-height:1.3">${esc(b)}</div></div><b class="num" style="font-size:18px">${c}</b></button>`;
 export const bar = (p, c = '', h = '') => `<div class="bar" style="${h}"><i style="width:${clamp(p, 0, 100)}%;${c ? 'background:' + c : ''}"></i></div>`;
 export const opt = (a, b, on, multi, x = '') => `<button type="button" class="opt${on ? ' on' : ''}${multi ? ' mu' : ''}" ${x} role="${multi ? 'checkbox' : 'radio'}" aria-checked="${!!on}"><span class="k">${on ? I('ok', 15, 'var(--aink)', 3.4) : ''}</span><span class="fx"><b>${esc(a)}</b>${b ? `<span class="sub">${esc(b)}</span>` : ''}</span></button>`;

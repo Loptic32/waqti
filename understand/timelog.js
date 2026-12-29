@@ -8,7 +8,7 @@ const TimeLog = (() => {
   /* القسم: كلمات واضحة أول، وبعدها كلمات أضعف */
   const CAT = [['wife', /^(زوجتي|مرتي|حرمتي|المدام|ام_العيال)$/, 5], ['fam', /^(اهلي|الاهل|اهل|امي|ابوي|اخوي|اختي|اخواني|العايله|بيت_اهلي|يدتي|جدتي|يدي)$/, 5], ['swim', /^(سبحت|تسبحت|بسبح|بتسبح|اسبح|اتسبح|متسبح|سبوح|السبوح|سباحه|السباحه|شاور|الشاور|دوش|الدوش|تحممت|بتحمم|اتحمم|تروشت|بتروش|اتروش|اغتسلت|بغتسل|اغتسل)$/, 5],
     ['study', /^(درست|بدرس|ادرس|دراسه|الدراسه|راجعت|بذاكر|ذاكرت|مذاكره|راجع|براجع|اراجع|مراجعه|المراجعه)$/, 4], ['uni', /^(محاضره|المحاضره|محاضرات|الجامعه|جامعه|كلاس|الكلاس)$/, 4], ['hw', /^(واجب|الواجب|واجبات|الواجبات|بحل|حليت|احل)$/, 5],
-    ['sleep', /^(نمت|بنام|انام|نوم|النوم|قيلوله|رقدت|برقد)$/, 5], ['eat', /^(تغديت|تعشيت|تريقت|كليت|بتغدي|بتعشي|بتريق|الغدا|غدا|العشا|عشا|الريوق|ريوق)$/, 3], ['pray', /^(صليت|بصلي|اصلي|صلاه|الصلاه|قريت_قران|قران|القران|دعاء)$/, 4],
+    ['sleep', /^(نمت|بنام|انام|نوم|النوم|قيلوله|رقدت|برقد|نايم|راقد)$/, 5], ['eat', /^(تغديت|تعشيت|تريقت|كليت|بتغدي|بتعشي|بتريق|الغدا|غدا|العشا|عشا|الريوق|ريوق)$/, 3], ['pray', /^(صليت|بصلي|اصلي|صلاه|الصلاه|قريت_قران|قران|القران|دعاء)$/, 4],
     ['road', /^(سقت|بسوق|اسوق)$/, 6], ['fun', /^(لعبت|العب|بلعب)$/, 6], ['road', /^(الطريق|طريق|بالسياره|زحمه|الزحمه|مشوار)$/, 3], ['fun', /^(داما|الداما|فلم|فيلم|مسلسل|ربعي|الربع|الديوانيه|ديوانيه|كوره|الكوره)$/, 4]];
   const NAME = {wife: 'زوجتي', fam: 'الأهل', swim: 'شاور', study: 'دراسة', uni: 'جامعة', hw: 'واجبات', sleep: 'نوم', eat: 'أكل', pray: 'صلاة', road: 'طريق', fun: 'ترفيه'};
   const strip = w => [w, w.replace(/^و(?=.{3})/, ''), w.replace(/^و?(ب|ل|ع|حق)(?=.{3})/, ''), w.replace(/^و?(بال|لل|عال)/, 'ال')];
@@ -39,21 +39,29 @@ const TimeLog = (() => {
   }
   const pick = (c, p, ref, after) => { // أقرب وقت معقول
     const v = [c, c + 720]; if (after === 'eve' && p === null) return v[1]; if (p === 'am') return v[0]; if (p === 'pm') return v[1]; if (p === 'night') return c < 300 ? v[0] + 1440 : v[1]; if (after) return v.find(x => x >= ref) ?? v[1]; const b = v.filter(x => x <= ref); return b.length ? b[b.length - 1] : v[0]; };
+  /* «بديت من سبع»، «بديت قبل ساعة»، «بديت من ساعة»: متى بدا. ما قال = الحين */
+  function began(T, nowM) {
+    for (let i = 0; i < T.length; i++) { if (/^(قبل|من)$/.test(T[i])) { const d = dur(T, i + 1); if (d) return nowM - d[0]; } if (/^(من|الساعه)$/.test(T[i])) { const c = clock(T, i + (T[i] === 'من' ? 1 : 0)); if (c) { let x = c[1] === 'pm' ? c[0] + 720 : c[0]; if (!c[1]) while (x + 720 <= nowM) x += 720; while (x > nowM) x -= c[1] ? 1440 : 720; return x; } } } return nowM;
+  }
   function parse(text, now, own, log = []) {
     const s = norm(text), T = s.split(' '), has = r => r.test(' ' + s + ' '), nowM = now.getHours() * 60 + now.getMinutes();
     let day = 0; if (has(/ (امس|البارح|البارحه) /)) day = -1; if (has(/ (اول امس|اول البارح) /)) day = -2; if (has(/ (باجر|بكره) /)) day = has(/ (عقب|بعد) (باجر|بكره) /) ? 2 : 1;
     const cat = category(T, own), out = {kind: 'log', cat: cat.id, day, from: null, to: null, min: null, ask: []};
     const eve = ['wife', 'fam', 'fun'].includes(cat.id) && day > 0 ? 'eve' : true; const future = day > 0 || T.some(w => /^(باخذ|بسبح|بتسبح|بتحمم|بتروش|بغتسل|بدرس|بنام|بصلي|بقعد|بروح|بتغدي|بتعشي|بلعب|براجع|بذاكر|بحل|برقد|بتريق|ابي)$/.test(w));
-    if (has(/ (بادي|ببدي|بديت|ابدا|ببدا|شغل|بلش|ببلش|بلشت) /) && !has(/ من .+ (لين|الي|لحد) /) && !future) { out.kind = 'start'; out.from = nowM; if (!out.cat) out.ask.push('شنو'); return out; }
+    if (has(/ (بادي|ببدي|بديت|ابدا|ببدا|شغل|بلش|ببلش|بلشت) /) && !has(/ من .+ (لين|الي|لحد) /) && !future) { out.kind = 'start'; out.from = nowM; if (has(/ (بديت|بلشت|بادي) /)) out.from = began(T, nowM); if (!out.cat) out.ask.push('شنو'); return out; }
+    /* «صارلي ساعة أدرس وللحين مكمل»: للحين ما خلص. on = المؤقت يكمل من وقت ما بدا */
+    const still = day === 0 && !future && has(/ (صارلي|صارلنا|صار لي|صار لنا|للحين|لي الحين|لحد الحين|لحد هالحين|مكمل|مكملين|مستمر|مستمرين|بعدني|بعدنا|قاعد|قاعده|قاعدين|جالس|جالسه|وانا|واحنا|وانه) /) && !has(/ (خلصت|وقفت|انتهيت|سكرت|كنت|كنا) /);
     let D = null, C = null, R = null; const g = T.findIndex(w => /^(لين|الي|لحد|لي)$/.test(w)), f = T.findIndex(w => w === 'من');
     if (g > 0) { const to = clock(T, g + 1), fr = f >= 0 && f < g ? clock(T, f + 1) : clock(T, g - 1) || clock(T, g - 2); if (fr && to) R = [fr, to]; else if (fr && /^(الحين|هالحين|توني)$/.test(T[g + 1] || '')) R = [fr, null]; }
     else if (f >= 0 && /^(وانا|واحنا|وانه)$/.test(T.slice(f + 1).find(w => /^وا(نا|حنا|نه)$/.test(w)) || '')) { const c = clock(T, f + 1); if (c) R = [c, null]; }
     if (!R) { for (let i = 0; i < T.length; i++) { if (/^(الساعه)$/.test(T[i])) { const c = clock(T, i); if (c && !C) { C = c; i += c[2] - 1; continue; } } const d = dur(T, i); if (d) { const p = T[i - 1]; if (/^(قبل|جم|كم)$/.test(p || '')) { out.ago = d[0]; } else D = (D || 0) + d[0]; i += d[1] - 1; } } }
+    if (R || C) out.clock = 1;
     if (R) { const [a, b] = R; if (day > 0 || future) { const x = pick(a[0], a[1] || (b && b[1] === 'am' ? 'am' : null), day ? 420 : nowM, eve); let y = b[0]; while (y <= x) y += 720; out.from = x; out.to = y; } else { let y = b ? pick(b[0], b[1], day < 0 ? 1439 : nowM, false) : nowM; let x = a[1] ? pick(a[0], a[1], y, false) : a[0]; while (x + 720 < y) x += 720; if (x >= y) x -= 720; if (out.cat === 'sleep') { x = a[0] + 720 - 1440; if (a[0] < 360) x = a[0]; y = b ? b[0] : nowM; if (!a[1] && a[0] >= 360 && y - x > 960) { x = a[0]; } } out.from = x; out.to = y; } out.min = out.to - out.from; }
     else if (D && !future && day === 0) { const end = nowM - (out.ago || 0); if (C) { out.from = pick(C[0], C[1], nowM, false); out.to = out.from + D; } else { out.to = end; out.from = end - D; const pt = T.some(w => /^(الصبح|الفجر)$/.test(w)) ? [240, 720] : T.includes('الظهر') ? [690, 930] : T.includes('العصر') ? [870, 1080] : null; if (pt && (end < pt[0] || end > pt[1])) { out.from = out.to = null; out.ask.push('متى'); } } out.min = D; }
     else if (D) { out.min = D; if (C) { out.from = pick(C[0], C[1], day ? 420 : nowM, eve); out.to = out.from + D; } else out.ask.push('متى'); }
     else if (!future && has(/ (خلصت|وقفت|وقف|انتهيت|سكرت) /)) { out.kind = 'stop'; out.to = nowM; return out; }
     else if (C && future) { out.from = pick(C[0], C[1], day ? 420 : nowM, true); out.ask.push('كم'); } else out.ask.push('كم');
+    if (still && out.kind === 'log') { out.on = 1; if (R && R[1] || out.ago) delete out.on; }
     if (future) out.kind = 'plan'; if (!out.cat) out.ask.push('شنو'); else if (cat.tie) out.ask.push('أي قسم');
     if (out.kind === 'log' && day === 0 && out.from !== null) for (const l of log) if (l.from < out.to && l.to > out.from && l.cat !== out.cat) { out.clash = l.cat; break; }
     return out;

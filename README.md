@@ -4,6 +4,6 @@
 
 - المواصفات: `SPEC.md`. قواعد الشغل: `CLAUDE.md`.
 - ما في خطوة بناء. أي ملف يتغير، يتغير معاه رقم `V` بـ`sw.js`.
-- الاختبارات: `node tests/run.mjs` (يحتاج Playwright). ومع `MASARIF=مجلد «مصاريفي»` يتجرب معاه.
+- الاختبارات: `node tests/run.mjs` (يحتاج Playwright). وتشتغل بروحها مع كل تعديل: `.github/workflows/check.yml`. ومع `MASARIF=مجلد «مصاريفي»` يتجرب معاه.
 - المرسل: `worker/README.md` (ما انشر).
 - الخطوط Readex Pro وRubik وIBM Plex Sans Arabic برخصة OFL، ورخصها بمجلد `fonts/`.

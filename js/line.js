@@ -8,14 +8,17 @@ export const sec = id => S.secs.find(x => x.id === id);
 const EXTRA = {road: {id: 'road', n: 'طريق', ic: 'road'}, exam: {id: 'exam', n: 'امتحان', ic: 'exam'}, pray: {id: 'pray', n: 'صلاة', ic: 'pray'}, q: {id: 'q', n: 'مجهول', ic: 'q'}, other: {id: 'other', n: 'موعد', ic: 'cal'}};
 export const cat = id => sec(id) || EXTRA[id] || {id, n: 'شي ثاني', ic: 'star'};
 export const sub = id => S.subs.find(x => x.id === id);
-export const label = e => e.n || (e.sub && sub(e.sub) ? (e.k === 'w' ? 'محاضرة ' : cat(e.c).n + ' ') + sub(e.sub).n : cat(e.c).n);
+export const label = e => e.n || (e.sub && sub(e.sub) ? (e.k === 'w' && !e.rep ? 'محاضرة ' : cat(e.c).n + ' ') + sub(e.sub).n : cat(e.c).n);
 export const roadOf = e => e.k === 'r' || e.k === 'pr' ? 0 : e.road ?? (sec(e.c)?.away ? sec(e.c).road || 0 : 0);
 
 /* الجدول الأسبوعي: برمضان نستعمل جدول رمضان إذا موجود */
 const ram = day => isRamadan(day) && S.week.some(w => w.ram);
-export const classes = day => { if (day < S.mat) return []; const r = ram(day), d = dow(day); return S.week.filter(w => !!w.ram === r && w.d === d).map(w => ({id: 'w:' + w.id + ':' + iso(day), s: day * DAY + w.a, e: day * DAY + w.b, c: w.c, sub: w.sub, n: w.n || '', at: w.at || '', road: w.road, k: 'w', fix: 1})).filter(x => !S.skip[x.id]); };
+export const classes = day => { if (day < S.mat) return []; const r = ram(day), d = dow(day); return S.week.filter(w => !!w.ram === r && w.d === d).map(w => ({id: 'w:' + w.id + ':' + iso(day), s: day * DAY + w.a, e: day * DAY + w.b, c: w.c, sub: w.sub, n: w.n || '', at: w.at || '', road: w.road, k: 'w', fix: 1})).concat(reps(day)).filter(x => !S.skip[x.id]); };
+/* المواعيد اللي تتكرر: كل يوم، أو أيام يختارها. تمشي مثل الجدول: تغيير يوم واحد ما يغيّر الباجي. b ممكن تعدي نص الليل */
+const reps = day => S.rep.filter(r => r.from <= day && !(r.to < day) && r.days.includes(dow(day))).map(r => ({id: 'r:' + r.id + ':' + iso(day), s: day * DAY + r.a, e: day * DAY + r.b, c: r.c, sub: r.sub, n: r.n || '', road: r.road, k: 'w', rep: r.id, fix: 1}));
+export const rep = id => S.rep.find(r => r.id === id);
 /* محاضرات الأيام اللي طافت تنكتب بالسجل، عشان تغيير الجدول ما يغيّر الماضي */
-export function settle() { const t = today(); if (S.mat >= t) return; const L = []; for (let d = Math.max(S.mat, t - 60); d < t; d++) for (const w of classes(d)) { const r = roadOf(w); if (!log.some(e => e.id === w.id)) L.push({id: w.id, s: w.s, e: w.e, c: w.c, sub: w.sub || undefined, n: label(w), at: w.at, k: 'l', ...(r ? {road: r} : {})}); } S.mat = t; for (const k in S.skip) if (k.slice(-10) < iso(t - 1)) delete S.skip[k]; if (L.length) addE(L); save(); }
+export function settle() { const t = today(); if (S.mat >= t) return; const L = []; for (let d = Math.max(S.mat, t - 60); d < t; d++) for (const w of classes(d)) { const r = roadOf(w); if (!log.some(e => e.id === w.id)) L.push({id: w.id, s: w.s, e: w.e, c: w.c, sub: w.sub || undefined, n: w.rep ? w.n : label(w), at: w.at, k: 'l', ...(r ? {road: r} : {})}); } S.rep = S.rep.filter(r => !(r.to < t)); S.mat = t; for (const k in S.skip) if (k.slice(-10) < iso(t - 1)) delete S.skip[k]; if (L.length) addE(L); save(); }
 export const examEv = x => x.time && x.date ? {id: 'x:' + x.id, s: fromIso(x.date) * DAY + toMin(x.time), e: fromIso(x.date) * DAY + toMin(x.time), c: 'exam', n: 'امتحان ' + x.n, k: 'x', ex: x.id} : null;
 /* كل شي ياخذ وقت بين a و b */
 export function between(a, b, noRoad) {
@@ -55,7 +58,7 @@ export function dayList(day) { const a = day * DAY, L = between(a, a + DAY).conc
 export const clash = (s, e, but = []) => between(s, e, true).filter(x => !x.x && x.s < e && x.e > s && !but.includes(x.id) && !(x.id === 'timer'));
 /* «بدل»: القديم ينشال، ولو الباجي منه أكثر من نصه يتم الباجي بس */
 export function carve(x, s, e) {
-  const len = x.e - x.s, left = minus([x.s, x.e], [[s, e]]).filter(([a, b]) => b - a >= 5), keep = total(left) >= len / 2 ? left : [], {id, k, ...base} = x;
+  const len = x.e - x.s, left = minus([x.s, x.e], [[s, e]]).filter(([a, b]) => b - a >= 5), keep = total(left) >= len / 2 ? left : [], {id, k, rep: _, ...base} = x;
   if (k === 'w') { S.skip[id] = 1; addE(keep.map(([a, b]) => ({...base, k: 'p', s: a, e: b}))); save(); }
   else { delE(id); addE(keep.map(([a, b]) => ({...base, k, s: a, e: b}))); }
 }
@@ -64,7 +67,12 @@ export function freeBefore(s, e) { const d = e - s; let b = e; for (let i = 0; i
 export function freeAfter(s, e) { const d = e - s; let a = s; for (let i = 0; i < 40; i++) { const c = clash(a, a + d); if (!c.length) return [a, a + d]; a = Math.max(...c.map(x => x.e)); } return [s, e]; }
 export function drop(x) { if (x.k === 'w') { S.skip[x.id] = 1; save(); } else if (x.id === 'timer') { S.timer = null; save(); } else delE(x.id); }
 /* تعديل موعد من الجدول يصير نسخة لهاليوم بس */
-export function change(x, ch) { if (x.k === 'w') { S.skip[x.id] = 1; const {id, k, fix, ...base} = x; addE({...base, k: 'p', ...ch}); save(); } else setE(x.id, ch); }
+export function change(x, ch) { if (x.k === 'w') { S.skip[x.id] = 1; const {id, k, fix, rep: _, ...base} = x; addE({...base, k: 'p', ...ch}); save(); } else setE(x.id, ch); }
+
+/* وقف التكرار من يوم معين. اللي طاف يتم مثل ما هو */
+export function stopRep(id, day) { const r = rep(id); if (!r) return; r.to = day - 1; if (r.to < r.from || r.to < today()) S.rep = S.rep.filter(x => x !== r); save(); }
+/* أول تعارض بالأيام السبعة الجاية */
+export function repClash(r, but = '') { const a = Math.max(today(), r.from); for (let d = a; d < a + 7; d++) if (r.days.includes(dow(d))) { const x = clash(d * DAY + r.a, d * DAY + r.b).find(y => !but || y.rep !== but); if (x) return {x, d}; } return null; }
 
 /* ---------- رتب يومي ----------
    الثابت (محاضرة، امتحان، صلاة) يتم بمكانه. اللي ياي يتأخر بس على قد الحاجة، واللي ما يسع ينتقل لباجر.
