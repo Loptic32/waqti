@@ -1,4 +1,4 @@
-# فحص تلقائي مع كل تعديل: كل الاختبارات، والتأكد إن ما طلع مفتاح سري. ما ينشر ولا يغيّر شي
+# فحص تلقائي مع كل تعديل: الاختبارات، والتأكد إن ما طلع مفتاح سري. ما ينشر ولا يغيّر شي
 name: فحص
 on:
   push:
@@ -14,20 +14,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
+          package-manager-cache: false
       # Playwright برا المجلد، عشان ما يختلط بملفات البرنامج
       - run: cd .. && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: git clone -q --depth 1 https://github.com/Loptic32/masarif ../masarif
-      - run: MASARIF="$PWD/../masarif" node tests/run.mjs
+      - run: MASARIF="$(realpath ../masarif)" node tests/run.mjs
   secrets:
     name: المفاتيح السرية
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - run: |
