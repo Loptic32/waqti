@@ -17,8 +17,6 @@ const tiles = () => {
 };
 
 /* ---------- بطاقة الحين ---------- */
-/* أكثر أقسامه استعمال بآخر أسبوع، ضغطة وحدة وتبدي */
-const quick = () => { const u = L.sums((today() - 7) * DAY, now()).by, A = S.secs.filter(x => !['sleep', 'road', 'pray'].includes(x.id)).map((x, i) => [x, u[x.id] || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]).slice(0, 3); return `<div class="q4">${A.map(x => `<button data-start="${esc(x.id)}">${badge(x.id, 50)}<span class="ell">${esc(x.n)}</span></button>`).join('')}<button data-act="now"><span class="bd" style="width:50px;height:50px;border-radius:16px;border:2px dashed var(--sub)">${I('grid', 24, 'var(--sub)', 2.1)}</span><span>الكل</span></button></div>`; };
 const hm = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 /* وقت المؤقت المحدد: كم باقي، أو من متى خلص */
 export const leftOf = t => t.end - now();
@@ -26,14 +24,14 @@ export const leftOf = t => t.end - now();
 const holdCard = h => `<div class="card nowc off"><div class="r" style="gap:13px">${badge(h.c, 54)}<div class="fx"><b class="ell" style="font-size:22px;display:block;line-height:1.3">${esc(L.label(h))}</b><div class="sub ell" style="font-size:15.5px">${now() - h.p < 1 ? 'وقف توه' : 'موقف من ' + spanN(now() - h.p)}</div></div><div style="text-align:center"><b class="num" style="font-size:29px;line-height:1.05;display:block;color:var(--sub)">${hm(h.d)}</b><span class="sub" style="font-size:14px">صارلك</span></div></div><div class="act2"><button class="p" data-act="resume">كمّل</button><button data-act="stop">خلصت</button><button data-act="swap">بدّل</button></div></div>`;
 const nowCard = e => {
   if (!e && S.hold) return holdCard(S.hold);
-  if (!e) return `<div class="card nowc"><b style="font-size:21px">شنو تسوي الحين؟</b>${quick()}</div>`;
+  if (!e) return `<div class="nowc one"><button data-act="now">${I('clock', 24, 'currentColor', 2.3)}<span>شنو تسوي الحين؟</span></button></div>`;
   const t = e.k === 't', n = now(), T = S.timer, L_ = t && T.end ? leftOf(T) : null, over = L_ !== null && L_ <= 0, sub = t ? `من ${clock(e.s)}، وللحين مكمل` : `لين ${clock(e.e)}، باقي ${e.e - n < 60 ? e.e - n + ' د' : spanS(e.e - n)}`;
   return `<div class="card nowc"><button class="r" style="gap:13px;width:100%" data-act="now" aria-label="${esc(L.label(e))}، تفاصيل">${badge(e.c, 54)}<div class="fx"><b class="ell" style="font-size:22px;display:block;line-height:1.3">${esc(L.label(e))}</b><div class="sub ell" style="font-size:15.5px">${sub}</div></div><div style="text-align:center"><b class="num" style="font-size:29px;line-height:1.05;display:block;color:var(--acc)">${hm(n - e.s + (t && T.d || 0))}</b><span class="sub" style="font-size:14px">صارلك</span></div></button>
   ${L_ !== null ? `<div style="margin-top:11px">${bar((n - T.s) / (T.end - T.s) * 100, over ? '#C8322A' : '')}<div class="r sb ${over ? 'bad' : 'sub'}" style="font-size:15px;font-weight:600;margin-top:5px"><span>${over ? 'خلص وقتك' + (L_ ? ' من ' + spanN(-L_) : '') : 'باقي ' + spanN(L_)}</span><span class="num">${clock(T.end)}</span></div></div>` : ''}
   <div class="act2${t ? ' w' : ''}">${L.auto(e) ? '<button class="p" data-act="now">أسوي شي ثاني</button>' : `<button class="p" data-act="stop">${t ? 'خلصت' : 'خلصت بدري'}</button>${t ? `<button data-act="hold" class="r" style="justify-content:center;gap:6px">${I('hold', 20, 'currentColor', 3.4)}وقّف شوي</button>` : ''}<button data-act="swap">بدّل</button>`}${t ? `<button data-act="ring" class="r" style="justify-content:center;gap:6px">${I('bell', 20, 'currentColor', 2.2)}${T.end ? 'غيّر' : 'نبهني'}</button>` : ''}</div></div>`;
 };
-/* أهداف اليوم: حلقة لكل هدف */
-const rings = () => { const A = G.daily(); if (!A.length) return ''; const r = 27, C = 2 * Math.PI * r, one = g => { const v = G.dayVal(g), q = Math.min(1, v / g.t), c = col(g.c); return `<button data-go="#/goals/d"><span style="position:relative;width:68px;height:68px;display:block"><svg width="68" height="68" viewBox="0 0 68 68" style="transform:rotate(-90deg)"><circle cx="34" cy="34" r="${r}" fill="none" stroke="var(--trk)" stroke-width="7"/>${q ? `<circle cx="34" cy="34" r="${r}" fill="none" stroke="${c}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${q * C} ${C}"/>` : ''}</svg><span class="bd" style="position:absolute;inset:0">${q >= 1 ? I('ok', 26, c, 3.2) : I(icon(g.c), 25, c, 2.2)}</span></span><b class="ell">${esc(G.dayName(g))}</b><span class="sub num">${v} من ${g.t} د</span></button>`; }; return `<div><div class="sec"><b>أهداف اليوم</b><button data-go="#/goal/day">+ هدف</button></div><div class="card rngs">${A.map(one).join('')}</div></div>`; };
+/* أهداف اليوم: حلقة صغيرة وسطر لكل هدف. يمين زر «شنو تسوي الحين؟»، وتحت المؤقت إذا شغال */
+const rings = () => { const A = G.daily(); if (!A.length) return ''; const r = 14, C = 2 * Math.PI * r, one = g => { const v = G.dayVal(g), q = Math.min(1, v / g.t), c = col(g.c); return `<span class="rg"><span style="position:relative;width:36px;height:36px;flex:none"><svg width="36" height="36" viewBox="0 0 36 36" style="transform:rotate(-90deg)"><circle cx="18" cy="18" r="${r}" fill="none" stroke="var(--trk)" stroke-width="4.5"/>${q ? `<circle cx="18" cy="18" r="${r}" fill="none" stroke="${c}" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${q * C} ${C}"/>` : ''}</svg><span class="bd" style="position:absolute;inset:0">${q >= 1 ? I('ok', 15, c, 3.4) : I(icon(g.c), 14, c, 2.4)}</span></span><span class="fx"><b class="ell">${esc(G.dayName(g))}</b><span class="sub num ell">${v} من ${g.t} د</span></span></span>`; }; return `<button class="card rngs" data-go="#/goals/d" aria-label="أهداف اليوم"><span class="sub">أهداف اليوم</span>${A.map(one).join('')}</button>`; };
 
 /* ---------- خط اليوم ---------- */
 const mid = d => { const m = P.midnight(d); return m === null ? [] : [{k: 'pr', id: 'mid' + d, n: 'نص الليل', s: d * DAY + m, e: d * DAY + m, c: 'pray'}]; };
@@ -65,10 +63,10 @@ export function tline(d, {short = 0, timer = 1} = {}) {
 function lines(X, d, n, z, short) {
   const real = e => e.k !== 'pr', card = r => r ? `<div class="card lst">${r}</div>` : '', now_ = `<div class="nw" id="nl" role="separator" aria-label="الحين ${clock(n)}"></div>`; let o = '', put = false, past = 0;
   X = X.filter(e => e.k !== 'r' && e.k !== 'pa' && !(String(e.id).startsWith('pf:') && !(e.s > n && e.of <= n))); /* الفضيلة مكتوبة عند صلاتها، وتطلع بروحها إذا الصلاة طافت */ if (X.some(e => String(e.id).startsWith('pr:') && e.s > n)) X = X.filter(e => !String(e.id).startsWith('mid')); /* نص الليل يطلع عقب المغرب */
-  if (short < 2) { const P_ = X.filter(e => (real(e) ? e.e : e.s) <= n), keep = P_.filter(real).pop(), cut = P_.filter(e => !keep || e.s < keep.s), Z = new Set(cut), c = cut.filter(real).length; X = X.filter(e => !Z.has(e)); past = c; }
+  { const P_ = X.filter(e => (real(e) ? e.e : e.s) <= n), keep = P_.filter(real).pop(), cut = P_.filter(e => !keep || e.s < keep.s), Z = new Set(cut), c = cut.filter(real).length; if (short < 2) X = X.filter(e => !Z.has(e)); past = c; }
   const tr = L.tripsIn(d * DAY, z); for (const e of X) { if (!put && e.s > n) { put = true; o += now_; } o += line1(e, n, tr); } if (X.length && !put) o += now_;
   const left = X.filter(e => e.s > n && real(e)).length, w = left < 2 ? L.dayList(d + 1).filter((e, i, A) => e.s >= z && e.k !== 'r' && e.k !== 'pa' && (real(e) || e === A.find(q => !real(q)))).slice(0, 3) : [], tw = L.tripsIn(z, z + DAY);
-  return `<div class="sec"><span class="r" style="gap:10px"><b>يومك</b>${past ? `<button data-act="older" class="r old1" aria-label="${cnt(past, 'شي واحد', 'شيين', 'أشياء', 'شي')} قبل">${I('up', 16, 'currentColor', 2.6)}${past} قبل</button>` : ''}</span><span class="r" style="gap:16px"><button data-act="re">رتبه</button><button data-act="add">+ موعد</button></span></div><div class="tl">${card(o)}</div>${left ? '' : `<button class="card" data-act="add" style="padding:12px 15px;margin-top:8px"><b style="font-size:17px;display:block">ما عندك شي جاي اليوم</b><span class="sub" style="font-size:15px">اضغط وضيف، أو قول: باجر بدرس من خمس لين سبع</span></button>`}${w.length ? `<div class="sec tm"><b>باجر</b><button data-go="#/day/${iso(d + 1)}">باجر كله</button></div>${card(w.map(e => line1(e, n, tw)).join(''))}` : ''}`;
+  return `<div class="sec"><span class="r" style="gap:10px"><b>يومك</b>${past ? `<button data-act="older" class="r old1" aria-expanded="${short > 1}" aria-label="${short > 1 ? 'صكّر اللي قبل' : cnt(past, 'شي واحد', 'شيين', 'أشياء', 'شي') + ' قبل'}">${I('up', 16, 'currentColor', 2.6)}${short > 1 ? 'صكّر' : past + ' قبل'}</button>` : ''}</span><span class="r" style="gap:16px"><button data-act="re">رتبه</button><button data-act="add">+ موعد</button></span></div><div class="tl">${card(o)}</div>${left ? '' : `<button class="card" data-act="add" style="padding:12px 15px;margin-top:8px"><b style="font-size:17px;display:block">ما عندك شي جاي اليوم</b><span class="sub" style="font-size:15px">اضغط وضيف، أو قول: باجر بدرس من خمس لين سبع</span></button>`}${w.length ? `<div class="sec tm"><b>باجر</b><button data-go="#/day/${iso(d + 1)}">باجر كله</button></div>${card(w.map(e => line1(e, n, tw)).join(''))}` : ''}`;
 }
 
 /* بطاقات صغيرة فوق: النسخة، ملخص الصبح، المؤقت المنسي، المجهول بالليل */
@@ -88,10 +86,10 @@ function banners() {
 }
 const L_week = () => today() - (((today() + 4) % 7 + 1) % 7);
 
-let old = 0; export const older = () => { old = today(); refresh(); };
+let old = 0; export const older = () => { old = old === today() ? 0 : today(); refresh(); };
 export function render(el) {
   const e = L.current(), full = old === today();
-  el.innerHTML = `<div id="sky">${hdr(1)}</div><div class="pn" id="td">${banners().join('')}${nowCard(e)}${rings()}${prayCard()}<div>${tline(today(), {short: full ? 2 : 1, timer: 0})}</div>${tiles()}</div>`; fit();
+  el.innerHTML = `<div id="sky">${hdr(1)}</div><div class="pn" id="td">${banners().join('')}${e || S.hold ? nowCard(e) + rings() : `<div class="duo">${rings()}${nowCard(e)}</div>`}${prayCard()}<div>${tline(today(), {short: full ? 2 : 1, timer: 0})}</div>${tiles()}</div>`; fit();
 }
 /* المشهد فوق بارتفاع ثابت، واللوحة تحته. المشهد ينرفع شوي عشان يبين وسطه */
 export function fit() {

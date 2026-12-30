@@ -32,7 +32,6 @@ document.addEventListener('click', e => {
   if ((b = q('[data-go]')) && !q('#vb')) return go(b.dataset.go); if (q('[data-back]')) return back();
   if (b = q('[data-gap]')) { const [s, f] = b.dataset.gap.split(',').map(Number); return fillGap(s, f); }
   if ((b = q('[data-g][data-c]')) && b.closest('#page')) { const [s, f] = b.dataset.g.split(',').map(Number), u = snap(); addE({s, e: f, c: b.dataset.c, n: '', k: 'l'}); return toast(`${cat(b.dataset.c).n}، ${span(f - s)}`, 'تراجع', u); }
-  if (b = q('[data-start]')) return T.startSheet(b.dataset.start);
   if (b = q('[data-item]')) return openItem(b.dataset.item, +b.dataset.day); if (b = q('[data-act]')) ACT[b.dataset.act]?.(b);
   if (q('.sc0') || e.target.id === 'vb' || q('.hd')) V.shut();
 });
