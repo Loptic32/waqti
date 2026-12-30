@@ -1,12 +1,12 @@
 /* التشغيل والتنقل بين الصفحات */
-import {$, esc, now, today, iso, weekOf, fromIso, clock, spanN} from './util.js';
+import {$, esc, now, today, epoch, DAY, iso, weekOf, fromIso, clock, spanN} from './util.js';
 import {S, load, save, onChange, full} from './store.js';
 import {theme, scene, setPart, onRoute, go, back, refresh, layers, popLayer, toast, I, micI, motion, icon} from './ui.js';
-import * as T from './pages/today.js'; import * as W from './pages/week.js'; import * as MO from './pages/month.js'; import * as SU from './pages/subjects.js'; import * as SY from './pages/study.js'; import * as E from './pages/exam.js'; import * as G from './pages/goals.js'; import * as ST from './pages/settings.js'; import * as A from './pages/start.js';
+import * as T from './pages/today.js'; import * as W from './pages/week.js'; import * as MO from './pages/month.js'; import * as SU from './pages/subjects.js'; import * as SY from './pages/study.js'; import * as LI from './pages/lists.js'; import * as E from './pages/exam.js'; import * as G from './pages/goals.js'; import * as ST from './pages/settings.js'; import * as A from './pages/start.js';
 import {isIOS, installed} from './config.js'; import * as V from './voice.js'; import * as M from './money.js'; import * as N from './alerts.js'; import * as U from './update.js'; import {openItem, addItem, fillGap} from './forms.js'; import {download} from './backup.js'; import {pomAt, cat, settle, label} from './line.js'; import {addE, snap} from './store.js'; import {sheet} from './ui.js'; import {kd, span} from './util.js';
 
 const page = $('#page');
-const R = [[/^#\/?$/, () => T.render(page), 0], [/^#\/day(?:\/(\d{4}-\d\d-\d\d))?$/, m => T.dayPage(page, m[1]), 0], [/^#\/month(?:\/(\d{4}-\d\d))?$/, m => MO.render(page, m[1]), 1], [/^#\/fill$/, () => T.fillPage(page), 0], [/^#\/week(?:\/(\d{4}-\d\d-\d\d))?$/, m => W.render(page, m[1]), 1], [/^#\/subs(?:\/(\w+))?$/, m => SU.render(page, m[1]), 2], [/^#\/syl$/, () => SU.syllabus(page), 2], [/^#\/abs$/, () => SY.absPage(page), 2], [/^#\/gpa(?:\/(\w+))?$/, m => SY.gpaPage(page, m[1]), 2], [/^#\/gpa-add$/, () => SY.gradesAdd(page), 2], [/^#\/exam\/(\w+)(?:\/(at|n))?$/, m => E.render(page, m[1], m[2]), 2], [/^#\/hw\/(\w+)\/at$/, m => E.hwAlerts(page, m[1]), 2], [/^#\/goals(?:\/([dmb]))?$/, m => G.render(page, m[1]), 3], [/^#\/goal(?:\/(big|day))?$/, m => G.add(page, m[1]), 3], [/^#\/big\/(\w+)$/, m => G.bigPage(page, m[1]), 3],
+const R = [[/^#\/?$/, () => T.render(page), 0], [/^#\/day(?:\/(\d{4}-\d\d-\d\d))?$/, m => T.dayPage(page, m[1]), 0], [/^#\/month(?:\/(\d{4}-\d\d))?$/, m => MO.render(page, m[1]), 1], [/^#\/fill$/, () => T.fillPage(page), 0], [/^#\/week(?:\/(\d{4}-\d\d-\d\d))?$/, m => W.render(page, m[1]), 1], [/^#\/subs(?:\/(\w+))?$/, m => SU.render(page, m[1]), 2], [/^#\/syl$/, () => SU.syllabus(page), 2], [/^#\/abs$/, () => SY.absPage(page), 2], [/^#\/gpa(?:\/(\w+))?$/, m => SY.gpaPage(page, m[1]), 2], [/^#\/lists$/, () => LI.listsPage(page), 2], [/^#\/find$/, () => LI.findPage(page), 2], [/^#\/gpa-add$/, () => SY.gradesAdd(page), 2], [/^#\/exam\/(\w+)(?:\/(at|n))?$/, m => E.render(page, m[1], m[2]), 2], [/^#\/hw\/(\w+)\/at$/, m => E.hwAlerts(page, m[1]), 2], [/^#\/goals(?:\/([dmb]))?$/, m => G.render(page, m[1]), 3], [/^#\/goal(?:\/(big|day))?$/, m => G.add(page, m[1]), 3], [/^#\/big\/(\w+)$/, m => G.bigPage(page, m[1]), 3],
   [/^#\/set$/, () => ST.render(page), -1], [/^#\/alerts$/, () => ST.alerts(page), -1], [/^#\/pray$/, () => ST.prayPage(page), -1], [/^#\/secs$/, () => ST.secsPage(page), -1], [/^#\/apps$/, () => ST.apps(page), -1]];
 const NAV = [['day', 'اليوم', '#/'], ['cal', 'الأسبوع', '#/week'], 0, ['book', 'موادي', '#/subs'], ['goal', 'أهدافي', '#/goals']];
 const nav = on => { $('#nav').innerHTML = NAV.map((x, i) => x ? `<button data-go="${x[2]}" class="${(i > 2 ? i - 1 : i) === on ? 'on' : ''}" ${(i > 2 ? i - 1 : i) === on ? 'aria-current="page"' : ''}>${I(x[0], 24, 'currentColor', (i > 2 ? i - 1 : i) === on ? 2.5 : 1.9)}<span>${x[1]}</span></button>` : `<button class="mic" data-mic aria-label="قول شنو سويت أو صرفت">${micI(30, 'var(--aink)')}</button>`).join(''); };
@@ -54,15 +54,25 @@ const live = () => /^(#\/?|#\/(day|week|month|fill|subs|goals|set|apps|pray).*)?
 let min = 0; function tick() { const n = now(); if (n === min) return; const was = min; min = n; settle(); N.tick(ring); const c = $('#clk'); if (setPart()) { theme(); } if (!was) return; if (!$('#voice').hidden) { const v = $('#voice #clk'); if (v) v.textContent = clock(n); } if (live()) refresh(); else { if (c) c.textContent = clock(n); mini(); } }
 /* وقت تنبيه والبرنامج مفتوح. وإذا هو ورا والتلفون سامح، يطلع إشعار صج */
 function ring(a) {
-  if (document.hidden && N.state() !== 'on' && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(a.b, {body: a.x || '', tag: a.g, icon: 'icons/icon-192.png', dir: 'rtl', lang: 'ar', data: a.u})).catch(() => {});
+  if (document.hidden && N.state() !== 'on' && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(a.b, {body: a.x || '', tag: a.g, icon: 'icons/icon-192.png', dir: 'rtl', lang: 'ar', actions: (a.a || []).map(([action, title]) => ({action, title})), data: a.u})).catch(() => {});
   if (a.g === 'tend' && $('#voice').hidden && $('#sheet').hidden) T.endSheet(); else toast(a.b + (a.x ? '، ' + a.x : ''), '', null, 9000);
 }
+/* ضغط زر بالإشعار (سامسونج). البرنامج ينفتح ويسويها. g: اسم التنبيه، ومنه نعرف أي موعد أو صلاة */
+function tap(k, g) {
+  if (!S.ready) return; const t = now(), T_ = S.timer; S.snz = S.snz.filter(z => z.m > t - DAY && z.g !== g);
+  if (k === 'z') { const a = N.plan(t - DAY, 2).find(x => x.g === g && x.t <= epoch(t)); if (!a) return toast('هالموعد انمسح أو تغير'); S.snz.push({m: t + S.set.snz, b: a.b, x: a.x.replace(/^اطلع بعد [^،]*/, 'اطلع الحين').replace(/^بعد [^،]*، /, ''), u: a.u, g, a: a.a}); save(); return toast(`أذكرك بعد ${span(S.set.snz)}، ${a.b}`); }
+  go('#/'); const p = /^p([rf]):\d+:([012])$/.exec(g);
+  if (k === 'pray' && p) { V.open(); return V.submit(`صليت ${p[1] === 'f' ? ['', 'العصر', 'العشاء'][p[2]] : ['الصبح', 'الظهرين', 'العشائين'][p[2]]} الحين`); }
+  if (k === 'go') { if (T_ && T_.c !== 'road') return T.stopNow(); save(); return toast('تمام، بالسلامة'); }
+  if (!T_?.end || T_.end > t) return toast('المؤقت مو واقف على هالوقت'); const u = snap(); if (k === 'stop') { const q = T.stopAt(T_.end); toast('انحفظ ' + span(q), 'تراجع', u); } if (k === 'more') { T_.end = t + S.set.more; save(); toast('أنبهك الساعة ' + clock(T_.end), 'تراجع', u); }
+}
 (async () => {
+  const D = /^#\/do\/(\w+)\/(.+)$/.exec(location.hash); if (D) history.replaceState('root', '', location.pathname + '#/');
   await load(); settle(); const n = M.sync(); if (!location.hash) history.replaceState('root', '', location.pathname + location.search + '#/'); render(true); document.body.dataset.ready = 1;
   if (n) toast(`انتقلت ${n} من مصاريفك لـ«مصاريفي»`); onChange(() => { if (!layers() || !$('#sheet').hidden || !$('#voice').hidden) refresh(); if (full) toast('التلفون مليان، ما قدرت أحفظ. فضّي مساحة.'); });
-  setInterval(tick, 5000); min = now(); N.start(); overdue(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { M.sync(); tick(); U.look(); if (live()) refresh(); overdue(); } });
+  setInterval(tick, 5000); min = now(); N.start(); if (D) tap(D[1], decodeURIComponent(D[2])); overdue(); document.addEventListener('visibilitychange', () => { if (!document.hidden) { M.sync(); tick(); U.look(); if (live()) refresh(); overdue(); } });
   addEventListener('storage', e => { if (e.key === M.MKEY && live()) refresh(); });
   /* اختصارات الأيقونة */
   const d = new URLSearchParams(location.search).get('do'); if (d && S.ready) { history.replaceState('root', '', location.pathname + '#/'); if (d === 'mic') V.open(); if (d === 'timer') T.nowSheet(); if (d === 'week') go('#/week'); if (d === 'masarif') ST.openApp('masarif'); }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') { try { const g = await navigator.serviceWorker.register('sw.js'); U.watch(g); await navigator.serviceWorker.ready; g.active?.postMessage('ensure'); navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('#/')) go(e.data); }); } catch (e) { console.warn('sw', e.message); } }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') { try { const g = await navigator.serviceWorker.register('sw.js'); U.watch(g); await navigator.serviceWorker.ready; g.active?.postMessage('ensure'); navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data === 'string' && e.data.startsWith('#/')) go(e.data); else if (e.data?.do) tap(e.data.do, e.data.g); }); } catch (e) { console.warn('sw', e.message); } }
 })();

@@ -5,7 +5,7 @@ import {S, save, snap, addE, delE, getE} from './store.js';
 import * as L from './line.js'; import * as P from './pray.js'; import * as M from './money.js'; import * as X from './exams.js';
 import {I, micI, badge, opt, hdr, frame, sceneArt, pushLayer, popLayer, layers, go, toast, motion, col, refresh, sheet} from './ui.js';
 import {PRE} from './data.js'; import {detail} from './detail.js'; import {secChips, editItem, openItem, resolve, itemForm, repText, numIn, numOf} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet, pause, resume, stopNow, pomSheet} from './pages/today.js'; import {openApp} from './pages/settings.js';
-import {editOff, offText} from './pages/subjects.js'; import {absent, lectures, missText} from './pages/study.js'; import {isAsk, answer} from './ask.js';
+import {editOff, offText} from './pages/subjects.js'; import {absent, lectures, missText} from './pages/study.js'; import {isAsk, answer} from './ask.js'; import {heard, put} from './pages/lists.js';
 /* global Hear, Understand, TimeLog, Exam */
 const CANCEL = Symbol('cancel'), QUIET = 2000; let vb, box, run = 0, kill = null, said = '', idle = 0, ctx = null;
 export const setCtx = f => { ctx = f; };
@@ -64,6 +64,8 @@ async function route(t, raw) {
   if (S.timer && (/^(?:ابي |ابغي )?و?(?:وقف|وقفي|بوقف|اوقف|ايقاف|سكر) (?:ال)?(?:مؤقت|موقت|تايمر)(?: شوي| موقت| مؤقت)?$/.test(n) || /^(?:وقف|وقفي|بوقف|ايقاف|توقف) (?:شوي|مؤقت|موقت)$/.test(n))) { pause(); return popLayer(); }
   if (S.hold && /^(?:ابي |ابغي |الحين )?(?:و?كمل|كملي|بكمل|اكمل|رجعت|شغل|استانف)(?: (?:ال)?(?:مؤقت|موقت|تايمر)| الحين| اكمل)?$/.test(n)) { popLayer(); return resume(); }
   if (S.hold && !S.timer && T.kind === 'stop' && (!T.cat || T.cat === S.hold.c)) { popLayer(); return stopNow(); }
+  const li = heard(said); if (li && !li.items) return go('#/lists');
+  if (li) { const u = snap(), l = put(li.name, li.items); return done({ic: 'list', t: li.items.join('، '), s: `انضاف لقائمة ${l.n}`, undo: u, b2: ['القوايم', () => go('#/lists')]}); }
   if (isAsk(n)) {
     if (has(n, 'غبت|غبنا')) return go('#/abs'); let d = has(n, 'اليوم|امس|البارح|البارحه|باجر|بكره') ? null : oneDay(n)?.d ?? null; if (d !== null && has(n, PAST)) while (d > today()) d -= 7;
     const h = answer(n, said, {own: own(), sub: subIn(n)[0]?.[0], day: d}); if (h) return answered(h);
@@ -264,7 +266,7 @@ async function prayed(t, n) {
   /* «صليت العصر الساعة 3»: الساعة بروحها تنقرا من صيغة الموعد */
   const at = !T.clock ? null : T.from ?? TimeLog.parse('باجر بصلي ' + rest.replace(/(^| )(?:و?(?:صليت|صلينا|مصلي)|اليوم|امس|البارح|البارحه|توني|توه)(?= |$)/g, ' ').trim(), new Date(), own()).from;
   if (at !== null && at !== undefined) { let m = at; if (i && m < 720) m += 720; if (!i && m >= 720) m -= 720; s = d * DAY + m; }
-  else if (past) { const near_ = d === today() && (nowSaid || T.min || good === null || t0 - good < 75 && t0 >= (p?.s ?? 0)); if (near_) s = t0 - len; else { const v = await pick('متى صليت؟', [...(d === today() ? [[-1, 'توني خلصت']] : []), ...(good !== null && good + len <= t0 ? [[good, f && good === f.s ? 'وقت الفضيلة' : 'على وقتها', clock(good)]] : []), [-2, 'أحدد الساعة']]); s = v === -1 ? t0 - len : v === -2 ? d * DAY + await hourAsk('متى صليت؟') : v; } }
+  else if (past) { const near_ = d === today() && (nowSaid || T.min || good === null || t0 - good < 75 && t0 >= (p?.s ?? 0)); if (near_) s = p && t0 - p.s >= 5 ? Math.max(t0 - len, p.s) : t0 - len; else { const v = await pick('متى صليت؟', [...(d === today() ? [[-1, 'توني خلصت']] : []), ...(good !== null && good + len <= t0 ? [[good, f && good === f.s ? 'وقت الفضيلة' : 'على وقتها', clock(good)]] : []), [-2, 'أحدد الساعة']]); s = v === -1 ? t0 - len : v === -2 ? d * DAY + await hourAsk('متى صليت؟') : v; } }
   else if (d === today() && (nowSaid || good === null || p && t0 >= p.s && !(has(n, 'فضيله|الفضيله') && f && f.s > t0))) s = t0; else s = good ?? d * DAY + await hourAsk('الساعة كم؟');
   if (past && s + len > t0) { if (t0 - s >= 5) len = t0 - s; else s = t0 - len; }
   /* المؤقت شغال: قبل الصلاة ينحفظ. وإذا صلى وخلص، يكمل من بعدها. x: الثنتين مع بعض */
