@@ -22,7 +22,10 @@ jobs:
       # Playwright برا المجلد، عشان ما يختلط بملفات البرنامج
       - run: cd .. && npm init -y >/dev/null && npm i --no-audit --no-fund playwright@1.63.0 && npx playwright install --with-deps chromium
       - run: git clone -q --depth 1 https://github.com/Loptic32/masarif ../masarif
-      - run: MASARIF="$(realpath ../masarif)" node tests/run.mjs
+      # الغلط ينكتب بملخص الفحص، عشان ينقرا بدون ما نفتح السجل
+      - run: |
+          MASARIF="$(realpath ../masarif)" node tests/run.mjs > ../out.txt 2>&1 && ok=1 || ok=
+          cat ../out.txt; [ "$ok" ] || { grep -A3 '✗' ../out.txt | head -c 3000 | sed 's/$/%0A/' | tr -d '\n' | sed 's/^/::error::/'; echo; exit 1; }
   secrets:
     name: المفاتيح السرية
     runs-on: ubuntu-latest
