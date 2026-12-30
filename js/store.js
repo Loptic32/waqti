@@ -1,7 +1,7 @@
 /* الحفظ: الخفيف بـ localStorage، وسجل الوقت بـ IndexedDB. كله على هالجهاز بس. */
-import {today, uid, now} from './util.js';
+import {today, uid, now} from './util.js'; import {PRE} from './data.js';
 export const KEY = 'waqti.v1', PRAY = 'waqti.pray';
-const DEF = () => ({v: 3, since: today(), from: 0, mat: today(), look: 'a', ready: 0, secs: [], words: {}, subs: [], week: [], exams: [], hw: [], goals: [], big: [], rep: [], off: [], timer: null, skip: {}, bk: '', pend: [], led: [], seen: {}, dev: null,
+const DEF = () => ({v: 4, since: today(), from: 0, mat: today(), look: 'a', ready: 0, secs: [], words: {}, subs: [], week: [], exams: [], hw: [], goals: [], big: [], rep: [], off: [], timer: null, hold: null, skip: {}, bk: '', pend: [], led: [], seen: {}, dev: null,
   set: {remind: 1, push: 0, hide: 0, pray: 1, plan: 1, exam: 1, night: 1, morn: 1, timer: 1, before: 10, nightAt: 1290}});
 /* أي نسخة قديمة تتحول للشكل اليديد بدون ما يضيع شي */
 export function migrate(s) {
@@ -17,7 +17,10 @@ export function migrate(s) {
   o.off = o.off.filter(x => x && x.id && /^\d{4}-\d\d-\d\d$/.test(x.a) && /^\d{4}-\d\d-\d\d$/.test(x.b) && x.b >= x.a);
   /* قبل 3 كان القسم «سباحة» وله طريق. المقصود يتسبح بالبيت */
   if (s.v < 3) for (const x of o.secs) if (x.id === 'swim' && x.n === 'سباحة') { x.n = 'شاور'; x.away = 0; x.road = 0; }
-  o.v = Math.max(3, s.v); return o;
+  /* 4: «راحة» و«أخرى» بآخر الأقسام */
+  if (s.v < 4 && o.secs.length) for (const id of ['rest', 'misc']) { const p = PRE.find(z => z.id === id); if (!o.secs.some(x => x.id === id || x.n === p.n)) o.secs.push({id, n: p.n, ic: p.ic, w: [], away: 0, road: 0}); }
+  if (!o.hold || !Number.isFinite(o.hold.p) || typeof o.hold.c !== 'string') o.hold = null;
+  o.v = Math.max(4, s.v); return o;
 }
 export let S = DEF(), log = [], prayFile = null;
 const subs = new Set(); export const onChange = f => subs.add(f); const tell = () => subs.forEach(f => f());

@@ -5,7 +5,7 @@ import * as L from './line.js'; import {I, badge, sheet, toast, popLayer, go, co
 
 export const secs = () => S.secs;
 /* أزرار الأقسام بأيقوناتها */
-export const secChips = (on, attr, extra = '') => `<div class="cx">${S.secs.map(x => `<button type="button" class="r${x.id === on ? ' on' : ''}" style="gap:7px" ${attr}="${esc(x.id)}">${I(x.ic, 19, col(x.id), 2.2)}${esc(x.n)}</button>`).join('')}${extra}</div>`;
+export const secChips = (on, attr, extra = '') => `<div class="cx">${S.secs.map(x => `<button type="button" class="r${x.id === on ? ' on' : ''}" style="gap:7px${x.id === 'misc' ? ';border-style:dashed' : ''}" ${attr}="${esc(x.id)}">${I(x.ic, 19, col(x.id), 2.2)}${esc(x.n)}</button>`).join('')}${extra}</div>`;
 export const pickIn = (root, sel, f) => root.addEventListener('click', e => { const b = e.target.closest(sel); if (!b || !root.contains(b)) return; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); f && f(b); });
 
 /* مرة، كل يوم، أو أيام يختارها */

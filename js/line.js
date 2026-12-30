@@ -88,12 +88,19 @@ export const startOf = () => log.reduce((m, e) => Math.min(m, e.s), S.since * DA
 
 export function current(n = now()) {
   if (S.timer) return {id: 'timer', s: S.timer.s, e: null, c: S.timer.c, n: S.timer.n || '', sub: S.timer.sub, k: 't'};
-  const L = between(n, n + 1).filter(e => e.s <= n && e.e > n); return L.sort((x, y) => (x.k === 'r') - (y.k === 'r') || y.s - x.s)[0] || null;
+  const L = between(n, n + 1).filter(e => e.s <= n && e.e > n && e.k !== 'pa'); /* وقت الصلاة تقريبي، ما نقول إنه قاعد يصلي */ return L.sort((x, y) => (x.k === 'r') - (y.k === 'r') || y.s - x.s)[0] || null;
 }
 export function next(k = 3, n = now(), prayers = true, reach = 2 * DAY) {
   const L = between(n, n + reach).filter(e => e.s > n && e.k !== 'pa'); for (const x of S.exams) { const v = examEv(x); if (v && v.s > n && v.s < n + reach) L.push(v); }
   if (prayers) for (let d = dayOf(n); d <= dayOf(n + reach); d++) L.push(...P.points(d).filter(p => p.s > n), ...P.fadila(d).filter(f => f.s > n && f.of <= n));
   return L.sort((x, y) => x.s - y.s || (x.k === 'pr') - (y.k === 'pr')).slice(0, k);
+}
+/* أوقات فاضية تكفي len دقيقة: أول كل فراغ، من 7 الصبح لين 11 بالليل. road: الطريق روحة وردة */
+export function slots(day, len, {road = 0, k = 3, n = now()} = {}) {
+  const a = Math.max(day * DAY + 420, Math.ceil((n + 5) / 15) * 15), z = day * DAY + 1380; if (z <= a) return [];
+  const T = between(a, z).filter(e => e.e > e.s), X = S.exams.map(examEv).filter(v => v && dayOf(v.s) === day).map(v => [v.s - 30, v.s + 120]), o = [];
+  for (const [s, e] of minus([a, z], union(T.map(x => [x.s, x.e]).concat(X)))) { const q = Math.ceil((s + road) / 5) * 5; if (q + len + road > e) continue; const p = T.filter(x => x.e <= s && s - x.e < 5).pop(), nx = T.find(x => x.s >= e && x.s - e < 5); o.push({s: q, e: q + len, why: p ? 'بعد ' + (p.pn || label(p)) : nx && e - q - len < 60 ? 'قبل ' + (nx.pn || label(nx)) : ''}); }
+  return o.slice(0, k);
 }
 /* كل يوم بترتيبه، مع الصلوات والامتحانات. الصلاة اللي على وقتها سطر واحد: النقطة ومعاها المدة (len) */
 export function dayList(day) { const a = day * DAY, B = between(a, a + DAY), at = new Map(B.filter(e => e.k === 'pa').map(e => [e.of, e])), R = P.points(day).map(p => at.get(p.id)?.s === p.s ? {...p, n: at.get(p.id).pn, len: at.get(p.id).e - p.s} : p), one = new Set(R.filter(p => p.len).map(p => p.id)), L = B.filter(e => !one.has(e.of)).concat(R); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) L.push(v); } return L.sort((x, y) => x.s - y.s || x.e - y.e); }

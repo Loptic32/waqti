@@ -18,12 +18,12 @@ function render(fresh) {
 }
 /* المؤقت يبين بكل الصفحات غير صفحة اليوم، لأنه هناك بالبطاقة */
 function mini() {
-  const el = $('#mini'), t = S.timer, on = !!t && S.ready && !/^(#\/?)?$/.test(location.hash); el.hidden = !on; if (!on) return; const m = now() - t.s, left = t.end ? t.end - now() : null;
-  el.innerHTML = `<button data-act="now" class="fx r" style="gap:11px" aria-label="${esc(label(t))}، المؤقت شغال">${I(icon(t.c), 24, 'currentColor', 2.2)}<span class="fx"><b class="ell">${esc(label(t))}</b>${left === null ? '' : `<span>${left > 0 ? 'باقي ' + spanN(left) : 'خلص وقتك'}</span>`}</span><b class="num">${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</b></button><button class="dn" data-act="stop">خلصت</button>`;
+  const el = $('#mini'), h = !S.timer && S.hold, t = S.timer || h, on = !!t && S.ready && !/^(#\/?)?$/.test(location.hash); el.hidden = !on; if (!on) return; const m = h ? h.d : now() - t.s + (t.d || 0), left = t.end ? t.end - now() : null;
+  el.innerHTML = `<button ${h ? 'data-go="#/"' : 'data-act="now"'} class="fx r" style="gap:11px" aria-label="${esc(label(t))}، المؤقت ${h ? 'موقف' : 'شغال'}">${I(icon(t.c), 24, 'currentColor', 2.2)}<span class="fx"><b class="ell">${esc(label(t))}</b>${h ? '<span>موقف</span>' : left === null ? '' : `<span>${left > 0 ? 'باقي ' + spanN(left) : 'خلص وقتك'}</span>`}</span><b class="num">${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}</b></button><button class="dn" data-act="${h ? 'resume' : 'stop'}">${h ? 'كمّل' : 'خلصت'}</button>`;
 }
 onRoute(render);
 const ACT = {
-  now: () => T.nowSheet(), stop: () => T.stopNow(), swap: () => T.swap(), ring: () => T.ringSheet(), older: () => T.older(), re: () => T.reSheet(), add: b => addItem(b.dataset.day ? +b.dataset.day : undefined), backup: () => download(), masarif: () => ST.openApp('masarif'), dama: () => ST.openApp('dama'),
+  now: () => T.nowSheet(), stop: () => T.stopNow(), swap: () => T.swap(), ring: () => T.ringSheet(), hold: () => T.pause(), resume: () => T.resume(), older: () => T.older(), re: () => T.reSheet(), add: b => addItem(b.dataset.day ? +b.dataset.day : undefined), backup: () => download(), masarif: () => ST.openApp('masarif'), dama: () => ST.openApp('dama'),
   morn: () => { S.seen.morn = iso(today()); save(); go('#/day'); }, week: () => { S.seen.week = iso(weekOf(today())); save(); go('#/week/' + iso(weekOf(today()) - 7)); },
   lost: () => { const L = M.lost(); sheet('مصاريف مو موجودة بـ«مصاريفي»', `<p class="sub" style="line-height:1.5;margin-bottom:10px">سجلتها من «وقتي»، والحين مو موجودة. يمكن رجّعت نسخة قديمة هناك. ترجع؟</p>${L.slice(-6).map(i => `<div class="line"><b class="fx">${M.catName(i.c)}</b><span class="sub num">${i.d.slice(8)}/${i.d.slice(5, 7)}</span><b class="num">${kd(i.a)}</b></div>`).join('')}<button class="big" data-q="1" style="margin-top:12px">رجّعها</button><button class="alt" data-q="0" style="margin-top:9px">لا، انسها</button>`, b => b.addEventListener('click', e => { const q = e.target.closest('[data-q]'); if (q) { M.bringBack(q.dataset.q === '1'); popLayer(); refresh(); } })); }};
 document.addEventListener('click', e => {

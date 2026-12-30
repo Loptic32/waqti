@@ -4,7 +4,7 @@ import {$, esc, now, today, dayOf, DAY, clock, clockP, clockAP, span, spanN, abo
 import {S, save, snap, addE, delE, getE} from './store.js';
 import * as L from './line.js'; import * as P from './pray.js'; import * as M from './money.js'; import * as X from './exams.js';
 import {I, micI, badge, opt, hdr, frame, sceneArt, pushLayer, popLayer, layers, go, toast, motion, col, refresh, sheet} from './ui.js';
-import {PRE} from './data.js'; import {detail} from './detail.js'; import {secChips, editItem, openItem, resolve, itemForm, repText} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet} from './pages/today.js'; import {openApp} from './pages/settings.js';
+import {PRE} from './data.js'; import {detail} from './detail.js'; import {secChips, editItem, openItem, resolve, itemForm, repText} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet, pause, resume, stopNow} from './pages/today.js'; import {openApp} from './pages/settings.js';
 import {editOff, offText} from './pages/subjects.js';
 /* global Hear, Understand, TimeLog, Exam */
 const CANCEL = Symbol('cancel'), QUIET = 2000; let vb, box, run = 0, kill = null, said = '', idle = 0, ctx = null;
@@ -52,6 +52,9 @@ const NUM_ = '(?:\\d{1,2}(?::\\d\\d)?|واحد|وحده|واحده|اثنين|ث
 const HOL = '(?:ال|ب|بال|لل)?(?:عطله|عطل|اجازه|اجازات)';
 async function route(t, raw) {
   const n = norm(t), T = TimeLog.parse(t, new Date(), own()), timed = T.min !== null || T.kind === 'start';
+  if (S.timer && (/^(?:ابي |ابغي )?و?(?:وقف|وقفي|بوقف|اوقف|ايقاف|سكر) (?:ال)?(?:مؤقت|موقت|تايمر)(?: شوي| موقت| مؤقت)?$/.test(n) || /^(?:وقف|وقفي|بوقف|ايقاف|توقف) (?:شوي|مؤقت|موقت)$/.test(n))) { pause(); return popLayer(); }
+  if (S.hold && /^(?:ابي |ابغي |الحين )?(?:و?كمل|كملي|بكمل|اكمل|رجعت|شغل|استانف)(?: (?:ال)?(?:مؤقت|موقت|تايمر)| الحين| اكمل)?$/.test(n)) { popLayer(); return resume(); }
+  if (S.hold && !S.timer && T.kind === 'stop' && (!T.cat || T.cat === S.hold.c)) { popLayer(); return stopNow(); }
   if (!/^#\/exam/.test(location.hash) && !has(n, EX)) { const m = howLong(n); if (has(n, '(?:ال|ب|لل)?(?:مؤقت|موقت|تايمر)') || m && has(n, 'نبهني|نبهيني') && !has(n, 'قبل')) return alarm(t, n, T, m); }
   if (has(n, HOL) && !has(n, PAST + '|صرفت|دفعت|شريت|خذيت|كم|شكثر|ساعه|ساعتين|ساعات|دقيقه|دقايق') && !has(n, EX)) return holiday(raw, n);
   const wd = weekdays(n), daily = has(n, 'باليوم|يوميا|كل يوم'); if ((wd.length || daily && has(n, 'ابي|هدفي|هدف|ناوي|لازم')) && !has(n, PAST + '|صرفت|دفعت|شريت') && !has(n, EX)) return every(t, n, wd.length ? wd : [0, 1, 2, 3, 4, 5, 6]);
@@ -103,13 +106,14 @@ function editPaid(list, where, k = 0) {
 
 /* ---------- الوقت ---------- */
 /* كلام الشخص: أسماء أقسامه، والكلمات اللي تعلمناها من تعديله */
-export function own() { const o = {}; const put = (w, id) => { w = norm(w); if (w.length < 2) return; o[w] = id; if (!/^ال/.test(w)) o['ال' + w] = id; }; for (const s of S.secs) { if (!PRE.some(p => p.id === s.id && p.n === s.n) || s.id === 'work' || s.id === 'gym' || s.id === 'read') { const w = norm(s.n); if (!w.includes(' ')) put(w, s.id); else w.split(' ').filter(x => x.length > 3).forEach(x => put(x, s.id)); } [...(s.w || []), ...(PRE.find(p => p.id === s.id && p.g !== 'pair')?.w || [])].forEach(w => put(w, s.id)); } for (const w in S.words) if (L.sec(S.words[w])) o[w] = S.words[w]; return o; }
+export function own() { const o = {}; const put = (w, id) => { w = norm(w); if (w.length < 2) return; o[w] = id; if (!/^ال/.test(w)) o['ال' + w] = id; }; for (const s of S.secs) { if (!PRE.some(p => p.id === s.id && p.n === s.n) || s.id === 'work' || s.id === 'gym' || s.id === 'read' || s.id === 'hawza' || s.id === 'rest') { const w = norm(s.n); if (!w.includes(' ')) put(w, s.id); else w.split(' ').filter(x => x.length > 3).forEach(x => put(x, s.id)); } [...(s.w || []), ...(PRE.find(p => p.id === s.id && p.g !== 'pair')?.w || [])].forEach(w => put(w, s.id)); } for (const w in S.words) if (L.sec(S.words[w])) o[w] = S.words[w]; return o; }
 const JUNK = new Set('توه توني قعدت قعدنا كنت كنا ساعه ساعتين ساعات نص ربع ثلث دقيقه دقايق مع من لين الي في على عند عندهم الساعه الحين اليوم امس باجر بكره الصبح الظهر العصر المغرب بالليل الليل ونص وربع وثلث الا انا حق هذا بس بعد عقب قبل يوم خلصت مخلص بادي ببدي بديت شغل وقت ابي سويت رحت طلعت'.split(' '));
 export function learn(text, id) { const N = norm(text).split(' ').filter(w => w.length > 2 && !JUNK.has(w) && !/^\d/.test(w)); const num = w => /^(و|ب)?(واحد|وحده|اثنين|ثنتين|ثلاث|ثلاثه|اربع|اربعه|خمس|خمسه|ست|سته|سبع|سبعه|ثمان|ثمانيه|تسع|تسعه|عشر|عشره|حداعش|اثنعش|عشرين|ثلاثين|اربعين|خمسين)$/.test(w), C = N.filter(w => !num(w)); if (!C.length) return null; const w = C.sort((a, b) => b.length - a.length)[0].replace(/^(بال|لل)/, 'ال'); S.words[w] = id; save(); return w; }
 const subIn = n => S.subs.map(s => { const w = norm(s.n), b = w.replace(/ ?\d+$/, '').replace(/^ال/, ''); return [s, (' ' + n + ' ').includes(' ' + w + ' ') ? 3 : b.length > 2 && new RegExp('(^| )(و|ب|ال|بال|لل|وال)*' + b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?= |$)').test(n) ? 2 : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
 async function findSub(n, q = 'أي مادة؟') { const F = subIn(n), top = F.filter(x => x[1] === F[0]?.[1]); if (top.length > 1) return pick(q, top.map(x => [x[0].id, x[0].n])); return top[0]?.[0].id || ''; }
 /* يوم مكتوب بالاسم أو التاريخ: «يوم الخميس»، «14 يناير» */
 function dayWord(t, n) { if (has(n, 'اليوم|امس|البارح|البارحه|باجر|بكره')) return null; const r = Exam.create('امتحان شي ' + t, new Date()); if (!r || !r.date) return null; return {day: fromIso(r.date), bad: r.ask.includes('اليوم ما يطابق التاريخ'), date: /\d+\/\d+|يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر/.test(n)}; }
+const nowSaid = n => has(n.replace(/(^| )(?:لين|الي|لحد|لي|من|بعد|قبل|عقب) (?:ال|هال)حين(?= |$)/g, ' '), 'الحين|هالحين|الان|هسه');
 async function time(t, n) {
   if (/(^| )ما (درست|راجعت|نمت|كليت|سبحت|تسبحت|صليت|لعبت|تمرنت|سويت|رحت|قعدت)(?= |$)/.test(n)) return lost();
   const dw = dayWord(t, n), past = has(n, PAST); let base = null, txt = t;
@@ -122,6 +126,8 @@ async function time(t, n) {
   const R = two ? [...all(H[1]), ...all([new RegExp(DW).exec(H[1])?.[0], H[2], H[3]].filter(Boolean).join(' '))] : all(txt.replace(/(^|\s)و?من هناك(?=\s|$)/g, ' ').trim()), out = []; let ref = now();
   if (R.length === 1 && !R[0].cat && R[0].min === null && R[0].kind === 'log' && !past) return lost();
   for (let i = R.length - 1; i >= 0; i--) { const r = R[i], d = base ?? dayOf(ref) + r.day; out.unshift({...r, d, s: r.from === null ? null : d * DAY + r.from, e: r.to === null ? null : d * DAY + r.to}); if (r.min && r.from !== null) ref -= r.min; }
+  /* «بأخذ شاور الحين نص ساعة»: يبدي المؤقت الحين، وينبهه لما تخلص المدة */
+  if (R.length === 1 && base === null && R[0].day === 0 && !R[0].clock && !R[0].on && /^(plan|log)$/.test(R[0].kind) && nowSaid(n) && !past) return begin({...out[0], s: now()}, n, R[0].min || 0);
   if (R[0].kind === 'start' || R.length === 1 && R[0].on) return begin(out[0], n); if (R[0].kind === 'stop' && !(R.length > 1)) return finish(out[0], n);
   const ready = []; for (const r of out) { const e = await settle(r, n, t); if (e) ready.push(e); } if (ready.length) await keep(ready, t, n);
 }
@@ -143,7 +149,7 @@ async function chain(seq, base, DW) {
     const nm = c => detail(r.src, said, c || '', c ? L.cat(c).n : '') || (c ? (L.sec(c) || PRE.find(p => p.id === c) || L.cat(c)).n : 'هالشي'); if (!r.cat || r.ask.includes('أي قسم')) { const c = await secAsk(`«${nm('')}»، بأي قسم؟`); learn(r.x, c); r.cat = c; r.ask = []; }
     if (!r.min) { r.min = await durAsk(`${nm(r.cat)}: ${plan ? 'كم تاخذ' : 'كم قعدت'}؟`, r.cat); if (r.s !== null) r.e = r.s + r.min; }
   }
-  let k = out.findIndex(r => r.s !== null); if (k < 0) { const sum = out.reduce((a, r) => a + r.min, 0); k = 0; out[0].s = plan ? out[0].d * DAY + await hourAsk('الساعة كم تبدي؟') : out[0].d === today() ? now() - sum : out[0].d * DAY + await hourAsk('متى بديت؟'); }
+  let k = out.findIndex(r => r.s !== null); if (k < 0) { const sum = out.reduce((a, r) => a + r.min, 0); k = 0; out[0].s = plan ? nowSaid(norm(seq[0])) && out[0].d === today() ? now() : out[0].d * DAY + await hourAsk('الساعة كم تبدي؟') : out[0].d === today() ? now() - sum : out[0].d * DAY + await hourAsk('متى بديت؟'); }
   if (out[k].e === null) out[k].e = out[k].s + out[k].min;
   const res = [], put = async (i, s, e) => { const r = out[i]; r.s = s; r.e = e; r.min = e - s; const z = await settle(r, norm(r.x), r.x); if (z) res[i] = z; return z; };
   let q = await put(k, out[k].s, out[k].e); const a0 = q; for (let i = k + 1; i < out.length; i++) { const own_ = out[i].s !== null && out[i].s >= q.e, s = own_ ? out[i].s : q.e; let e = s + out[i].min; if (!plan && e > now() && now() - s >= 5) e = now(); q = await put(i, s, e); }
@@ -157,15 +163,20 @@ const hourAsk = q => typed(q, `<input class="in" type="time" aria-label="${esc(q
 const durAsk = (q, c) => pick(q, c === 'sleep' ? [[420, '7 ساعات'], [480, '8 ساعات'], [360, '6 ساعات'], [540, '9 ساعات'], [60, 'ساعة'], [-1, 'غيرها']] : c === 'swim' ? [[10, '10 دقايق'], [15, 'ربع ساعة'], [20, 'ثلث ساعة'], [30, 'نص ساعة'], [45, '45 دقيقة'], [-1, 'غيرها']] : [[30, 'نص ساعة'], [60, 'ساعة'], [90, 'ساعة ونص'], [120, 'ساعتين'], [180, '3 ساعات'], [-1, 'غيرها']], {two: 1}).then(v => v > 0 ? v : typed('كم دقيقة؟', '<input class="in num" inputmode="numeric" maxlength="3" aria-label="كم دقيقة" style="font-size:24px;text-align:center">', 'تمام', b => { const m = parseInt($('input', b).value, 10); return m > 0 && m <= 960 ? m : null; }));
 /* «لعب كرة»، «فيلم»: التفصيل من كلامه، بعد ما ينعرف القسم والمادة */
 const more = (r, c, sub = '') => { const s = sub && L.sub(sub)?.n; return detail(r.src, said, c, L.cat(c).n, s ? [s, s.replace(/ ?\d+$/, ''), norm(s).replace(/ ?\d+$/, '').replace(/^ال/, '')] : []); };
+/* القسم: من كلامه، أو قسم جاهز مو عنده («بدرس منطق» يعني حوزة مو جامعة)، أو يسأله */
+async function secOf(r, n, what, t) {
+  let c = r.cat; if ((!c || c === 'study') && n) c = PRE.find(p => !L.sec(p.id) && (p.w || []).some(w => has(n, '(?:و|ب)?' + norm(w).replace(/^ال/, '(?:ال)?'))))?.id || c;
+  if (c && !L.sec(c)) { const p = PRE.find(z => z.id === c && (!z.w || z.g !== 'pair' || z.w.some(w => has(n, norm(w)))) ) || PRE.find(z => z.id === c); if (p) { const v = await pick(`ما عندك قسم «${p.n}». وين أحسبه؟`, [['+', `أضيف «${p.n}»`], ['o', 'بقسم ثاني']]); if (v === '+') { S.secs.push(fromPre(p)); save(); } else c = null; } else c = null; if (!c) { c = await secAsk(what); if (t) learn(t, c); } }
+  else if (!c || r.ask.includes('أي قسم')) { c = await secAsk(what); if (t) learn(t, c); }
+  return c;
+}
 /* يكمل الناقص: القسم، المدة، الوقت */
 async function settle(r, n, t) {
-  let c = r.cat, sub = ''; const plan = r.kind === 'plan' || r.d > today(), T = plan ? {what: 'شنو بتسوي؟', long: 'كم تاخذ؟', at: 'الساعة كم؟'} : {what: 'شنو كنت تسوي؟', long: 'كم قعدت؟', at: 'متى بديت؟'};
-  if (!c && n) c = PRE.find(p => !L.sec(p.id) && (p.w || []).some(w => has(n, '(?:و|ب)?' + norm(w).replace(/^ال/, '(?:ال)?'))))?.id || null;
-  if (c && !L.sec(c)) { const p = PRE.find(z => z.id === c && (!z.w || z.g !== 'pair' || z.w.some(w => has(n, norm(w)))) ) || PRE.find(z => z.id === c); if (p) { const v = await pick(`ما عندك قسم «${p.n}». وين أحسبه؟`, [['+', `أضيف «${p.n}»`], ['o', 'بقسم ثاني']]); if (v === '+') { S.secs.push(fromPre(p)); save(); } else c = null; } else c = null; if (!c) { c = await secAsk(T.what); if (t) learn(t, c); } }
-  else if (!c || r.ask.includes('أي قسم')) { c = await secAsk(T.what); if (t) learn(t, c); }
+  let sub = ''; const plan = r.kind === 'plan' || r.d > today(), T = plan ? {what: 'شنو بتسوي؟', long: 'كم تاخذ؟', at: 'الساعة كم؟'} : {what: 'شنو كنت تسوي؟', long: 'كم قعدت؟', at: 'متى بديت؟'};
+  const c = await secOf(r, n, T.what, t);
   if (['study', 'uni', 'hw'].includes(c) && n) sub = await findSub(n);
   let {s, e, min} = r; if (!min && s !== null && e === null) { min = await durAsk(T.long, c); e = s + min; } else if (!min) min = await durAsk(T.long, c);
-  if (s === null) { if (r.d === today() && !plan && !r.ask.includes('متى')) { e = now(); s = e - min; } else { const v = r.d === today() && !plan ? await pick(T.at, [[-2, 'توه خلصت', `من ${clock(now() - min)}`], [-1, 'أحدد الساعة']]) : -1; if (v === -2) { e = now(); s = e - min; } else { s = r.d * DAY + await hourAsk(T.at); e = s + min; } } }
+  if (s === null) { if (r.d === today() && !plan && !r.ask.includes('متى')) { e = now(); s = e - min; } else { const v = r.d === today() && !plan ? await pick(T.at, [[-2, 'توه خلصت', `من ${clock(now() - min)}`], [-1, 'أحدد الساعة']]) : plan ? await slotAsk(T.at, r.d, min, c) : -1; if (v === -2) { e = now(); s = e - min; } else { s = v > 0 ? v : r.d * DAY + await hourAsk(T.at); e = s + min; } } }
   if (r.s !== null && r.e !== null && !plan && r.d === today() && c !== 'sleep' && s % DAY < 420 && e <= now() && has(n, 'من|لين|الي|لحد|حتي|الساعه') && !has(n, '(?:ال|ب|بال)?(?:فجر|صبح|ظهر|عصر|مغرب|عشا|ليل)|صباحا|مساء|امس|البارح|البارحه|الحين')) {
     const v = await pick('أي وقت تقصد؟', [[0, 'اليوم الصبح', `من ${clock(s)} لين ${clock(e)}`], [1, 'أمس بعد الظهر', `من ${clock(s)} لين ${clock(e)}`]]); if (v) { s -= DAY / 2; e -= DAY / 2; } }
   if (!plan && e > now() + 1) { const v = await pick(`الساعة ${clock(e)} للحين ما وصلت. شنو تقصد؟`, [['p', 'موعد جاي', `من ${clock(s)} لين ${clock(e)}`], ['y', 'أمس'], ['x', 'أحدد الساعة']]); if (v === 'y') { s -= DAY; e -= DAY; } if (v === 'x') { s = r.d * DAY + await hourAsk('متى بديت؟'); e = s + min; if (e > now()) { s -= DAY; e -= DAY; } } }
@@ -197,14 +208,19 @@ function editTime(A, t) {
 const sinceAsk = async () => { const v = await pick('من متى بديت؟', [[0, 'توني بديت'], [10, '10 دقايق'], [15, 'ربع ساعة'], [30, 'نص ساعة'], [60, 'ساعة'], [90, 'ساعة ونص'], [120, 'ساعتين'], [-1, 'أحدد الساعة']], {two: 1}); if (v >= 0) return now() - v; const s = today() * DAY + await hourAsk('متى بديت؟'); return s > now() ? s - DAY : s; };
 /* المؤقت: من الحين، أو من وقت ما بدا وهو للحين مكمل. ring: ينبهه بعد كم دقيقة */
 async function begin(r, n, ring = 0) {
-  const c = r.cat && L.sec(r.cat) ? r.cat : await secAsk(r.on ? 'شنو تسوي؟' : 'شنو بتبدي؟'), T = S.timer, sub = ['study', 'uni', 'hw'].includes(c) ? await findSub(n) : '', nm = more(r, c, sub); let u = snap();
+  const c = await secOf(r, n, r.on ? 'شنو تسوي؟' : 'شنو بتبدي؟', ''), T = S.timer, sub = ['study', 'uni', 'hw'].includes(c) ? await findSub(n) : '', nm = more(r, c, sub); let u = snap();
   if (T && T.c === c && r.on && (r.s ?? null) === null && (!nm || nm === T.n)) { popLayer(); return toast(`المؤقت شغال، صارلك ${spanN(now() - T.s)}`); }
   let s = r.on && (r.s ?? null) === null ? await sinceAsk() : Math.min(r.s ?? now(), now());
   if (T) { const v = await pick(`المؤقت شغال على ${L.label(T)} من ${clock(T.s)}`, [[1, `وقّفه وابدا ${L.cat(c).n}`], [0, 'خله شغال']]); if (!v) return popLayer(); stopAt(Math.max(T.s, Math.min(s, now()))); }
   const X = s < now() - 1 ? L.clash(s, now()) : []; if (X.length) { const last = Math.max(...X.map(x => x.e)), nm = [...new Set(X.map(L.label))].join(' و'), v = await pick(`مكتوب عندك ${nm} بهالوقت. شنو الصج؟`, [[1, `${L.cat(c).n} بدل ${X.length > 1 ? 'اللي مكتوب' : The(nm)}`], ...(last < now() - 1 ? [[2, `المكتوب صح`, `وابدا ${L.cat(c).n} من ${clock(last)}`]] : [[3, 'المكتوب صح', `وابدا ${L.cat(c).n} من الحين`]])]); if (v === 1) X.forEach(x => L.carve(x, s, now())); else s = v === 2 ? last : now(); }
-  const end = ring ? now() + ring : 0; S.timer = {c, n: nm, sub: sub || undefined, s, ...(end ? {end} : {})}; save(); const card = x => `<div class="card" style="padding:12px 16px;font-size:16px;font-weight:600;text-align:center">${x}</div>`;
+  const end = ring ? now() + ring : 0; S.hold = null; S.timer = {c, n: nm, sub: sub || undefined, s, ...(end ? {end} : {})}; save(); const card = x => `<div class="card" style="padding:12px 16px;font-size:16px;font-weight:600;text-align:center">${x}</div>`;
   done({ic: c, t: L.label(S.timer), s: now() - s < 1 ? 'بديت ' + clock(now()) + '، والمؤقت شغال' : `صارلك ${spanN(now() - s)}، من ${clock(s)}`, undo: u, extra: (end ? card(`أنبهك الساعة <span class="num">${clock(end)}</span>`) : `<div class="card ask" style="padding:12px 16px"><b style="font-size:17px;margin-bottom:9px">تبي أنبهك؟</b><div class="cx">${[[15, 'بعد ربع ساعة'], [30, 'نص ساعة'], [60, 'ساعة'], [120, 'ساعتين']].map(o => `<button data-u="${o[0]}">${o[1]}</button>`).join('')}</div></div>`) + card('لما تخلص قول: خلصت'),
     b1: b => { if (!S.timer) return; S.timer.end = now() + +b.dataset.u; save(); for (const x of b.parentElement.children) x.classList.toggle('on', x === b); toast('أنبهك الساعة ' + clock(S.timer.end)); }});
+}
+/* «أبي أدرس ساعة»: أوقاته الفاضية اللي تكفي. إذا ما قال يوم، يدور بالأيام الجاية بعد */
+async function slotAsk(q, d, min, c) {
+  const road = L.sec(c)?.away ? L.sec(c).road || 0 : 0, A = []; for (let i = d; i < d + (d === today() ? 4 : 1) && A.length < 3; i++) A.push(...L.slots(i, min, {road, k: 3 - A.length}));
+  return A.length ? pick('هذي أوقاتك الفاضية. متى يناسبك؟', [...A.map(x => [x.s, `${near(dayOf(x.s))} ${clock(x.s)} – ${clockP(x.e)}`, x.why]), [-1, 'أحدد الساعة']], {two: 0}) : -1;
 }
 /* المدة بس، بدون ما يهم بادي ولا بيبدي */
 const howLong = n => TimeLog.parse('قعدت ' + n.replace(/(^| )(الحين|هالحين|بادي|ببدي|بديت|ابدا|ببدا|شغل|شغلي|بلش|ببلش|حط|حطلي|لي|بعد|عقب|و?نبهني|و?نبهيني|ال?مؤقت|ال?موقت|ال?تايمر)(?= |$)/g, ' ').replace(/(^| )(الحين|بعد|عقب)(?= |$)/g, ' '), new Date(), own()).min;
