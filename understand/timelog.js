@@ -9,12 +9,12 @@ const TimeLog = (() => {
   const CAT = [['wife', /^(زوجتي|مرتي|حرمتي|المدام|ام_العيال)$/, 5], ['fam', /^(اهلي|الاهل|اهل|امي|ابوي|اخوي|اختي|اخواني|العايله|بيت_اهلي|يدتي|جدتي|يدي)$/, 5], ['swim', /^(سبحت|تسبحت|بسبح|بتسبح|اسبح|اتسبح|متسبح|سبوح|السبوح|سباحه|السباحه|شاور|الشاور|دوش|الدوش|تحممت|بتحمم|اتحمم|تروشت|بتروش|اتروش|اغتسلت|بغتسل|اغتسل)$/, 5],
     ['study', /^(درست|بدرس|ادرس|دراسه|الدراسه|راجعت|بذاكر|ذاكرت|مذاكره|راجع|براجع|اراجع|مراجعه|المراجعه)$/, 4], ['uni', /^(محاضره|المحاضره|محاضرات|الجامعه|جامعه|كلاس|الكلاس)$/, 4], ['hw', /^(واجب|الواجب|واجبات|الواجبات|بحل|حليت|احل)$/, 5],
     ['sleep', /^(نمت|بنام|انام|نوم|النوم|قيلوله|رقدت|برقد|نايم|راقد)$/, 5], ['eat', /^(تغديت|تعشيت|تريقت|كليت|بتغدي|بتعشي|بتريق|الغدا|غدا|العشا|عشا|الريوق|ريوق)$/, 3], ['pray', /^(صليت|بصلي|اصلي|صلاه|الصلاه|قريت_قران|قران|القران|دعاء)$/, 4],
-    ['road', /^(سقت|بسوق|اسوق)$/, 6], ['fun', /^(لعبت|العب|بلعب)$/, 6], ['road', /^(الطريق|طريق|بالسياره|زحمه|الزحمه|مشوار)$/, 3], ['fun', /^(داما|الداما|فلم|فيلم|مسلسل|ربعي|الربع|الديوانيه|ديوانيه|كوره|الكوره)$/, 4]];
+    ['road', /^(سقت|بسوق|اسوق)$/, 6], ['fun', /^(لعبت|العب|بلعب)$/, 6], ['road', /^(الطريق|طريق|بالسياره|زحمه|الزحمه|مشوار)$/, 3], ['fun', /^(داما|الداما|فلم|فيلم|مسلسل|ربعي|الربع|الديوانيه|ديوانيه|كوره|الكوره|كره|الكره|سينما|السينما)$/, 4]];
   const NAME = {wife: 'زوجتي', fam: 'الأهل', swim: 'شاور', study: 'دراسة', uni: 'جامعة', hw: 'واجبات', sleep: 'نوم', eat: 'أكل', pray: 'صلاة', road: 'طريق', fun: 'ترفيه'};
   const strip = w => [w, w.replace(/^و(?=.{3})/, ''), w.replace(/^و?(ب|ل|ع|حق)(?=.{3})/, ''), w.replace(/^و?(بال|لل|عال)/, 'ال')];
   function category(T, own) {
     const sc = {}; let first = {};
-    T.forEach((w, i) => { for (const f of strip(w)) { if (own && own[f]) { sc[own[f]] = Math.max(sc[own[f]] || 0, 6); first[own[f]] ??= i; } for (const [c, r, v] of CAT) if (r.test(f)) { sc[c] = Math.max(sc[c] || 0, v); first[c] ??= i; } } });
+    T.forEach((w, i) => { for (const f of strip(w)) { if (own && own[f]) { sc[own[f]] = Math.max(sc[own[f]] || 0, 7); first[own[f]] ??= i; } for (const [c, r, v] of CAT) if (r.test(f)) { sc[c] = Math.max(sc[c] || 0, v); first[c] ??= i; } } });
     let e = Object.entries(sc).sort((a, b) => b[1] - a[1] || first[a[0]] - first[b[0]]);
     /* «تعشيت مع أهلي»: اللي معاك أهم من الأكل. «درست مع أخوي»: الدراسة أهم */
     if ((sc.study || sc.uni || sc.hw || sc.swim) && !(e[0][1] > 5)) e = e.filter(x => !['wife', 'fam'].includes(x[0]) || !T.includes('مع')).concat(e.filter(x => ['wife', 'fam'].includes(x[0]) && T.includes('مع')));
@@ -70,8 +70,8 @@ const TimeLog = (() => {
   function parseAll(text, now, own, log) {
     const T = norm(text).split(' '), cut = [0]; let seen = false, last = 0;
     for (let i = 0; i < T.length; i++) { const d = dur(T, i); if (d) { if (seen && category(T.slice(cut[cut.length - 1], i), own).id) { let c = /^و/.test(T[i]) ? i : -1; for (let j = i - 1; c < 0 && j > last; j--) if (/^و.{3}/.test(T[j]) && category([T[j]], own).id) c = j; if (c > 0 && category(T.slice(c), own).id) cut.push(c); } seen = true; i += d[1] - 1; last = i; } }
-    if (cut.length === 1) return [parse(text, now, own, log)];
-    const out = []; let t = new Date(now); for (let k = cut.length - 1; k >= 0; k--) { const r = parse(T.slice(cut[k], cut[k + 1]).join(' '), t, own, log); out.unshift(r); if (r.min && r.from !== null) t = new Date(t.getTime() - r.min * 60000); } return out;
+    if (cut.length === 1) return [{...parse(text, now, own, log), src: T.join(' ')}]; /* src: كلام كل شي بروحه، حق التفصيل */
+    const out = []; let t = new Date(now); for (let k = cut.length - 1; k >= 0; k--) { const src = T.slice(cut[k], cut[k + 1]).join(' '), r = {...parse(src, t, own, log), src}; out.unshift(r); if (r.min && r.from !== null) t = new Date(t.getTime() - r.min * 60000); } return out;
   }
   const hm = m => { if (m === null) return '؟'; m = ((m % 1440) + 1440) % 1440; const h = Math.floor(m / 60); return (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0') + (h < 12 ? 'ص' : 'م'); };
   return {parse, parseAll, hm, NAME};

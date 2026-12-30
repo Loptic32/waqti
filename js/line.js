@@ -10,6 +10,8 @@ const EXTRA = {road: {id: 'road', n: 'طريق', ic: 'road'}, exam: {id: 'exam',
 export const cat = id => sec(id) || EXTRA[id] || {id, n: 'شي ثاني', ic: 'star'};
 export const sub = id => S.subs.find(x => x.id === id);
 export const label = e => e.n || (e.sub && sub(e.sub) ? (e.k === 'w' && !e.rep ? 'محاضرة ' : cat(e.c).n + ' ') + sub(e.sub).n : cat(e.c).n);
+/* اسم القسم إذا الشي له اسم بروحه: «لعب كرة» تحتها «رياضة» */
+export const kind = e => { const s = e.n && !auto(e) && sec(e.c); return s && !e.n.includes(s.n.replace(/^ال/, '')) && !/^(w|x):/.test(e.id || '') ? s.n : ''; };
 export const auto = e => e.k === 'r' || e.k === 'pr' || e.k === 'pa';
 export const roadOf = e => auto(e) ? 0 : e.road ?? (sec(e.c)?.away ? sec(e.c).road || 0 : 0);
 

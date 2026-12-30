@@ -6,7 +6,7 @@ import {I, badge, row, bar, hdr, hint, icon, col, sheet, toast, go, refresh, pop
 import {editItem, secChips} from '../forms.js'; import {download} from '../backup.js';
 
 const src = 'تقويم الصائغ';
-export const info = e => e.k === 'pr' ? e.f ? e.f.n + ' ' + clock(e.f.s) : src : e.k === 'x' ? 'امتحان' : e.at && e.k === 'w' ? e.at : span(e.e - e.s);
+export const info = e => e.k === 'pr' ? e.f ? e.f.n + ' ' + clock(e.f.s) : src : e.k === 'x' ? 'امتحان' : e.at && e.k === 'w' ? e.at : (L.kind(e) ? L.kind(e) + '، ' : '') + span(e.e - e.s);
 /* بدون ملف ما نعرض ولا وقت، نقول له يحمله */
 const prayCard = () => { const st = P.state(today()); return st === 'ok' || st === 'gap' ? '' : `<button class="card r" data-go="#/pray" style="padding:9px 13px;gap:11px;border-radius:18px">${badge('pray', 38)}<div class="fx"><b style="font-size:16.5px">${st === 'none' ? 'حمّل ملف المواقيت' : 'ملف المواقيت خلص، حمّل اليديد'}</b><div class="sub" style="font-size:14.5px">عشان تطلع لك مواقيت الصلاة</div></div>${I('left', 20, 'var(--sub)', 2.4)}</button>`; };
 const tiles = () => {
