@@ -59,7 +59,7 @@ function ring(a) {
 }
 /* ضغط زر بالإشعار (سامسونج). البرنامج ينفتح ويسويها. g: اسم التنبيه، ومنه نعرف أي موعد أو صلاة */
 function tap(k, g) {
-  if (!S.ready) return; const t = now(), T_ = S.timer; S.snz = S.snz.filter(z => z.m > t - DAY && z.g !== g);
+  if (!S.ready) return; const t = now(), T_ = S.timer; S.snz = S.snz.filter(z => z.m > t - DAY && z.g !== g); save();
   if (k === 'z') { const a = N.plan(t - DAY, 2).find(x => x.g === g && x.t <= epoch(t)); if (!a) return toast('هالموعد انمسح أو تغير'); S.snz.push({m: t + S.set.snz, b: a.b, x: a.x.replace(/^اطلع بعد [^،]*/, 'اطلع الحين').replace(/^بعد [^،]*، /, ''), u: a.u, g, a: a.a}); save(); return toast(`أذكرك بعد ${span(S.set.snz)}، ${a.b}`); }
   go('#/'); const p = /^p([rf]):\d+:([012])$/.exec(g);
   if (k === 'pray' && p) { V.open(); return V.submit(`صليت ${p[1] === 'f' ? ['', 'العصر', 'العشاء'][p[2]] : ['الصبح', 'الظهرين', 'العشائين'][p[2]]} الحين`); }
