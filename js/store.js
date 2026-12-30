@@ -15,6 +15,7 @@ export function migrate(s) {
   if (!'abc'.includes(o.look) || !o.look) o.look = 'a';
   for (const e of o.exams) { if (!Array.isArray(e.done)) e.done = []; if (!Array.isArray(e.at)) e.at = []; }
   for (const h of o.hw) if (!Array.isArray(h.at)) h.at = [];
+  for (const x of o.subs) { x.abs = (Array.isArray(x.abs) ? x.abs : []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.d)); x.gr = (Array.isArray(x.gr) ? x.gr : []).filter(g => g && g.m > 0 && g.s >= 0); }
   for (const x of o.secs) if (!Array.isArray(x.w)) x.w = [];
   o.rep = o.rep.filter(r => r && r.id && Array.isArray(r.days) && r.days.length && Number.isFinite(r.a) && r.b > r.a);
   o.off = o.off.filter(x => x && x.id && /^\d{4}-\d\d-\d\d$/.test(x.a) && /^\d{4}-\d\d-\d\d$/.test(x.b) && x.b >= x.a);

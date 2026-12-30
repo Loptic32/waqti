@@ -26,7 +26,7 @@ const SAME = {wife: 'زوجتي|مرتي|حرمتي|المدام|ام العيا
 const back = (w, W) => { const f = x => W.find(z => norm(z) === x); return f(w) || (/^[وبل]/.test(w) && f(w.slice(1))) || f('و' + w)?.slice(1) || w; };
 /* src: كلام هالشي بس. name: اسم القسم. subs: أسماء المواد */
 export function detail(src, raw, c, name = '', subs = []) {
-  let s = ' ' + norm(src || '') + ' '; if (!s.trim()) return ''; s = s.trim(); for (const r of [...cut, any]) s = s.replace(r, '$1').replace(/\s+/g, ' ').trim();
+  let s = ' ' + norm(src || '') + ' '; if (!s.trim()) return ''; s = s.trim(); if (c === 'claude') s = s.replace(/(^| )(?:مع )?كلاود(?= |$)/, '$1').replace(/\s+/g, ' ').trim(); /* اسم البرنامج هو التفصيل */ for (const r of [...cut, any]) s = s.replace(r, '$1').replace(/\s+/g, ' ').trim();
   for (let p = ''; p !== s;) { p = s; s = s.replace(START, '').trim(); }
   let T = s.split(' ').filter(Boolean), lead = ''; const verb = () => T.length && V.find(x => x[0].test(T[0].replace(WA, ''))); let v = verb(); /* «رحت تسبحت»: الفعل الثاني هو المهم */ while (v && !v[1] && T.length > 1 && V.some(x => x[0].test(T[1]))) { T.shift(); v = verb(); } if (v) { T.shift(); lead = v[2] && T[0] === 'مع' ? v[2] : v[1] || ''; }
   while (T.length && /^(?:و|مع|في|عند|علي|من|ل|ب|حق|لين|الي|قبل|بعد|عقب)$/.test(T[T.length - 1])) T.pop(); while (!lead && T.length && /^(?:و|في|علي|من|حق|الي)$/.test(T[0])) T.shift();

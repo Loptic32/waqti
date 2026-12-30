@@ -5,7 +5,7 @@ import {S, save, snap, addE, delE, getE} from './store.js';
 import * as L from './line.js'; import * as P from './pray.js'; import * as M from './money.js'; import * as X from './exams.js';
 import {I, micI, badge, opt, hdr, frame, sceneArt, pushLayer, popLayer, layers, go, toast, motion, col, refresh, sheet} from './ui.js';
 import {PRE} from './data.js'; import {detail} from './detail.js'; import {secChips, editItem, openItem, resolve, itemForm, repText, numIn, numOf} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet, pause, resume, stopNow} from './pages/today.js'; import {openApp} from './pages/settings.js';
-import {editOff, offText} from './pages/subjects.js';
+import {editOff, offText} from './pages/subjects.js'; import {absent, lectures, missText} from './pages/study.js';
 /* global Hear, Understand, TimeLog, Exam */
 const CANCEL = Symbol('cancel'), QUIET = 2000; let vb, box, run = 0, kill = null, said = '', idle = 0, ctx = null;
 export const setCtx = f => { ctx = f; };
@@ -42,8 +42,15 @@ const note = (t, s, btn, f) => { show(`<div class="card" style="padding:16px"><b
 
 /* ---------- البداية ---------- */
 export async function submit(raw) {
-  clearTimeout(idle); raw = raw.replace(/\s+/g, ' ').trim(); if (!raw) return; stopFlow(); const me = run; said = raw; $('#say')?.blur(); const t = Hear(raw);
+  clearTimeout(idle); raw = raw.replace(/\s+/g, ' ').trim(); if (!raw) return; stopFlow(); const me = run; said = raw; $('#say')?.blur(); const h_ = Hear(raw), t = claude(norm(h_)) || h_;
   try { await route(t, raw); } catch (e) { if (e === CANCEL || me !== run) return; console.error(e); note('ما ضبطت معاي', 'ما انحفظ شي. جرب تقولها بطريقة ثانية.'); }
+}
+/* «قاعد أشتغل على نور»، «برنامج قاعد أشتغل»، «مع كلاود»: كلها قسم كلاود، واسم البرنامج يتم. نبدل الجملة بـ«مع كلاود» عشان ينفهم وقتها مثل غيرها */
+const WORK = '(ا|ن|بن?|م)?شتغل(?:ت|نا|ين|ه)?|شغال(?:ه|ين)?', APP = '(?:(?:ال)?(?:برنامج|برامج|برنامجي|برامجي|تطبيق|تطبيقي)(?: (?:ال)?(?:وقتي|مصاريفي?|نور|داما))?|(?:ال)?(?:وقتي|مصاريفي?|نور|داما))', CLD = '(?:ال)?(?:كلاود|كلود|كلاودي|claude|cloud)';
+function claude(n) {
+  const w = new RegExp(`(^| )(?:${WORK})(?= |$)`), a = new RegExp(`(^| )(?:(?:علي|ع|في|ب) )?(?:ب|ع|ل)?(${APP})(?= |$)`), c = new RegExp(`(^| )(?:(?:مع|علي|ع|في|ب) )?${CLD}(?= |$)`), on = w.test(n); if (!(on && (a.test(n) || c.test(n)) || new RegExp(`(^| )مع ${CLD}(?= |$)`).test(n))) return null;
+  const nm = on && a.exec(n)?.[2].replace(/^(?:ال)?(?:برنامج|برامج|برنامجي|برامجي|تطبيق|تطبيقي)$/, ''), v = w.exec(n)?.[0].trim() || '', k = `مع كلاود${nm ? ' ' + nm : ''}`; let s = S.secs.find(x => new RegExp(`^${CLD}$`).test(norm(x.n)) || x.id === 'claude'); if (!s) S.secs.push(s = fromPre(PRE.find(p => p.id === 'claude'))); s.w ||= []; if (!s.w.includes('كلاود')) s.w.push('كلاود'); save();
+  const r = (on ? n.replace(a, ' ') : n).replace(c, ' '); return (on ? r.replace(w, ` ${/ت$|نا$/.test(v) ? 'قعدت' : /^ب/.test(v) || has(n, 'ابي|ابغي|راح|لازم') ? 'بقعد' : 'قاعد'} ${k} `) : r + ' ' + k).replace(/\s+/g, ' ').replace(/قاعد[ه]? قاعد/, 'قاعد').trim();
 }
 const has = (t, r) => new RegExp('(^| )و?(?:' + r + ')(?= |$)').test(t);
 const PAST = 'درست|راجعت|ذاكرت|سبحت|تسبحت|تحممت|تروشت|اغتسلت|نمت|رقدت|قعدت|قعدنا|كنت|كنا|رحت|رحنا|طلعت|طلعنا|لعبت|لعبنا|صليت|تغديت|تغدينا|تعشيت|تعشينا|تريقت|كليت|حليت|سقت|شفت|شفنا|مشيت|ركضت|تمرنت|داومت|اشتغلت|قريت|سهرت|خلصت|مخلص|زرت|زرنا|سويت';
@@ -57,6 +64,7 @@ async function route(t, raw) {
   if (S.hold && !S.timer && T.kind === 'stop' && (!T.cat || T.cat === S.hold.c)) { popLayer(); return stopNow(); }
   if (!/^#\/exam/.test(location.hash) && !has(n, EX)) { const m = howLong(n); if (has(n, '(?:ال|ب|لل)?(?:مؤقت|موقت|تايمر)') || m && has(n, 'نبهني|نبهيني') && !has(n, 'قبل')) return alarm(t, n, T, m); }
   if (has(n, HOL) && !has(n, PAST + '|صرفت|دفعت|شريت|خذيت|كم|شكثر|ساعه|ساعتين|ساعات|دقيقه|دقايق') && !has(n, EX)) return holiday(raw, n);
+  if (has(n, 'غبت|غبنا|غايب|غايبه|ما حضرت|ما رحت (?:ال|لل)?(?:محاضره|محاضرات|كلاس)') && !has(n, 'كم|شكثر') && (has(n, '(?:ال|لل)?(?:محاضره|محاضرات|كلاس|ماده|جامعه)') || subIn(n).length)) return missed(n);
   const wd = weekdays(n), daily = has(n, 'باليوم|يوميا|كل يوم'); if ((wd.length || daily && has(n, 'ابي|هدفي|هدف|ناوي|لازم')) && !has(n, PAST + '|صرفت|دفعت|شريت') && !has(n, EX)) return every(t, n, wd.length ? wd : [0, 1, 2, 3, 4, 5, 6]);
   if (ctx && await ctx(t, n)) return;
   if (PRAYV.test(n) && whichPray(n) && !NOPRAY.test(n) && TimeLog.parseAll(t, new Date(), own(), []).length === 1) return prayed(t, n);
@@ -298,6 +306,14 @@ function holiday(raw, n) {
   const u = snap(), o = {id: uid(), n: name, a: iso(a.d), b: iso(b.d)}; S.off.push(o); save(); done({ic: 'day', t: o.n, s: offText(o) + '. المحاضرات ما تطلع فيها', undo: u, b2: ['عدّل', () => { go('#/subs'); editOff(S.off.find(z => z.id === o.id)); }]});
 }
 
+/* ---------- الغياب: «غبت عن الكيمياء اليوم» ---------- */
+async function missed(n) {
+  const t = today(), one = has(n, 'اول (?:امس|البارح|البارحه)') ? t - 2 : has(n, 'امس|البارح|البارحه') ? t - 1 : oneDay(n)?.d; let d = one, id = await findSub(n); while (d > t) d -= 7; const day = d === undefined ? null : lectures('', d * DAY, (d + 1) * DAY);
+  if (!id) { const C = [...new Set((day || lectures()).map(x => x.sub))]; if (!C.length) { go('#/abs'); return toast('أي مادة؟ اضغط «غبت محاضرة»'); } id = day && C.length === 1 ? C[0] : await pick('أي مادة غبت؟', C.map(c => [c, L.sub(c).n])); }
+  const x = day ? day.filter(z => z.sub === id).pop() : lectures(id)[0]; if (d === undefined) d = x ? dayOf(x.s) : t; const u = absent(L.sub(id), d, x), s = L.sub(id);
+  done({ic: 'study', t: `غياب ${s.n}`, s: `${near(d)}، ${u ? missText(s) : 'مكتوب من قبل'}`, undo: u || (() => {}), b2: ['الغياب', () => go('#/abs')]});
+}
+
 /* ---------- الواجبات ---------- */
 async function homework(t, n) { const r = Exam.create(norm(t).replace(/(^| )(ال)?(واجب|واجبات|بروجكت|تسليم)(?= |$)/, '$1امتحان'), new Date()), sub = await findSub(n), d = (r && await dayFix(r, t)) ?? await dayAsk('متى التسليم؟'), nm = 'واجب ' + (sub ? L.sub(sub).n : r?.subject ? pretty(r.subject, said) : ''), u = snap(), h = {id: uid(), n: nm.trim(), sub, due: iso(d), time: r?.time || null, done: '', at: []}; S.hw.push(h); save(); done({ic: 'hw', t: h.n, s: 'التسليم ' + X.hwWhen(h), undo: u, b2: ['التنبيهات', () => go(`#/hw/${h.id}/at`)]}); }
 async function hwDone(n) { const O = S.hw.filter(h => !h.done); if (!O.length) return false; const sub = subIn(n)[0]?.[0].id, C = sub ? O.filter(h => h.sub === sub) : O, id = C.length === 1 && (sub || O.length === 1) ? C[0].id : await pick('أي واجب خلصت؟', [...(C.length ? C : O).slice(0, 6).map(h => [h.id, h.n, h.due ? near(fromIso(h.due)) : '']), [0, 'ولا واحد منهم']]); if (!id) return false; const u = snap(), h = S.hw.find(x => x.id === id); h.done = iso(today()); save(); done({ic: 'hw', t: h.n, s: 'خلصته' + (h.due && h.due >= h.done ? '، قبل موعده' : ''), undo: u}); return true; }
@@ -309,7 +325,7 @@ async function exam(t, raw) {
   if (!nm) { const v = S.subs.length ? await pick('امتحان شنو؟', [...S.subs.map(s => [s.id, s.n]), [0, 'مادة ثانية']]) : 0; if (v) { sub = v; nm = L.sub(v).n; } else nm = await typed('شنو المادة؟', '<input class="in" maxlength="40" aria-label="المادة">', 'تمام', b => $('input', b).value.trim()); }
   if (r.ask.includes('التاريخ')) r.date = null; const d = await dayFix(r, t) ?? await dayAsk('متى الامتحان؟'), tm = r.time || await timeAsk('الساعة كم؟', 1).then(m => m === null ? null : hhmm(m)), full = nm + (ty !== 'امتحان' && !nm.includes(ty) ? ' ' + ty : '');
   const same = S.exams.find(x => x.n === full && !X.over(x)); if (same) { const v = await pick(`عندك امتحان ${full} من قبل، ${X.whenText(same)}`, [[1, 'غيّر موعده لهذا'], [0, 'هذا امتحان ثاني']]); if (v) { const u = snap(); same.date = iso(d); if (tm) same.time = tm; save(); return done({ic: 'exam', t: 'امتحان ' + full, s: X.whenText(same), undo: u, b2: ['افتحه', () => go('#/exam/' + same.id)]}); } }
-  const u = snap(); if (!sub) { const s = {id: uid(), n: nm}; S.subs.push(s); sub = s.id; } const x = {id: uid(), type: ty, n: full, sub, date: iso(d), time: tm, unit: 'ch', done: [], at: []}; S.exams.push(x); save(); done({ic: 'exam', t: 'امتحان ' + x.n, s: X.whenText(x), undo: u, b2: ['كمّل', () => go(`#/exam/${x.id}/at`)]});
+  const u = snap(); if (!sub) { const s = {id: uid(), n: nm, abs: [], gr: []}; S.subs.push(s); sub = s.id; } const x = {id: uid(), type: ty, n: full, sub, date: iso(d), time: tm, unit: 'ch', done: [], at: []}; S.exams.push(x); save(); done({ic: 'exam', t: 'امتحان ' + x.n, s: X.whenText(x), undo: u, b2: ['كمّل', () => go(`#/exam/${x.id}/at`)]});
 }
 async function which(n, q) { const U = X.upcoming(), on = /^#\/exam\/([^/]+)/.exec(location.hash)?.[1]; if (!U.length) return null; const F = subIn(n).map(x => x[0].id), C = U.filter(x => F.includes(x.sub)); if (C.length === 1) return C[0]; if (!C.length && on && X.find(on)) return X.find(on); if (!C.length && U.length === 1) return U[0]; return X.find(await pick(q, (C.length ? C : U).map(x => [x.id, x.n, X.whenText(x)]))); }
 async function chapters(t, n, T) {
