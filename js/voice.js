@@ -198,8 +198,9 @@ async function prayed(t, n) {
   else if (past) { const near_ = d === today() && (nowSaid || T.min || good === null || t0 - good < 75 && t0 >= (p?.s ?? 0)); if (near_) s = t0 - len; else { const v = await pick('متى صليت؟', [...(d === today() ? [[-1, 'توني خلصت']] : []), ...(good !== null && good + len <= t0 ? [[good, f && good === f.s ? 'وقت الفضيلة' : 'على وقتها', clock(good)]] : []), [-2, 'أحدد الساعة']]); s = v === -1 ? t0 - len : v === -2 ? d * DAY + await hourAsk('متى صليت؟') : v; } }
   else if (d === today() && (nowSaid || good === null || p && t0 >= p.s && !(has(n, 'فضيله|الفضيله') && f && f.s > t0))) s = t0; else s = good ?? d * DAY + await hourAsk('الساعة كم؟');
   if (past && s + len > t0) { if (t0 - s >= 5) len = t0 - s; else s = t0 - len; }
-  const u0 = S.timer; if (u0 && s + len > t0 && s <= t0 && !past) { const u = snap(), v = await pick(`المؤقت شغال على ${L.label(u0)} من ${clock(u0.s)}`, [[1, 'وقّفه وأصلي'], [0, 'خله شغال']]); if (v) { stopAt(t0); kept = u; } }
-  await keep([{s, e: s + len, c: 'pray', n: 'صلاة ' + PT_[w], pw: w, k: s + len <= t0 ? 'l' : 'p'}], '', n);
+  /* المؤقت شغال: قبل الصلاة ينحفظ. وإذا صلى وخلص، يكمل من بعدها. x: الثنتين مع بعض */
+  const e = s + len, T0 = S.timer; let x = 0; if (T0 && s <= t0 && e > T0.s) { const u = snap(), v = await pick(`المؤقت شغال على ${L.label(T0)} من ${clock(T0.s)}`, past ? [[1, 'أشيل وقت الصلاة منه', 'والمؤقت يكمل بعدها'], [0, 'خله مثل ما هو']] : [[1, 'وقّفه وأصلي'], [0, 'خله شغال']]); if (v) { stopAt(Math.max(s, T0.s)); if (past) { S.timer = {...T0, s: e}; save(); } kept = u; } else x = 1; }
+  await keep([{s, e, c: 'pray', n: 'صلاة ' + PT_[w], pw: w, k: e <= t0 ? 'l' : 'p', ...(x ? {x} : {})}], '', n);
 }
 let kept = null;
 
