@@ -10,7 +10,7 @@ export const setPart = () => { const p = P.part(now()), ch = p !== part; part = 
 export function theme() {
   setPart(); T = LOOKS[S.look]; const X = S.look === 'a' && part === 'maghrib' ? {...T, ...DUSK} : T, r = document.documentElement, v = X.v;
   for (const k in v) r.style.setProperty('--' + k, v[k]);
-  r.style.setProperty('--inner', X.inner); r.style.setProperty('--bar', X.bar); r.style.setProperty('--f', T.f); r.dataset.look = S.look; r.dataset.part = part;
+  r.style.setProperty('--inner', X.inner); r.style.setProperty('--bar', X.bar); r.style.setProperty('--strip', v.nav.replace(/,[^,]*\)$/, ',1)')); r.style.setProperty('--f', T.f); r.dataset.look = S.look; r.dataset.part = part;
   r.style.setProperty('--field', S.look === 'b' ? 'rgba(255,255,255,.08)' : '#fff'); r.style.setProperty('--sheet', S.look === 'b' ? '#15132B' : S.look === 'c' ? '#FFF7E9' : part === 'maghrib' ? '#FFF6F0' : '#F3F9FD'); r.style.setProperty('--card2', S.look === 'b' ? '#150B33' : '#fff'); r.style.setProperty('--pn', S.look === 'b' ? '#0D0C1C' : S.look === 'c' ? '#F3E9D8' : part === 'maghrib' ? '#FBEFE8' : '#EAF3F9');
   r.style.setProperty('--scr', S.look === 'c' ? 'rgba(30,16,4,.82)' : S.look === 'b' ? 'rgba(5,5,12,.75)' : part === 'maghrib' ? 'rgba(74,16,48,.74)' : 'transparent'); r.style.colorScheme = S.look === 'b' ? 'dark' : 'light'; $('meta[name=theme-color]').content = X.bar;
 }

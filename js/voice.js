@@ -48,6 +48,7 @@ export async function submit(raw) {
 const has = (t, r) => new RegExp('(^| )و?(?:' + r + ')(?= |$)').test(t);
 const PAST = 'درست|راجعت|ذاكرت|سبحت|تسبحت|تحممت|تروشت|اغتسلت|نمت|رقدت|قعدت|قعدنا|كنت|كنا|رحت|رحنا|طلعت|طلعنا|لعبت|لعبنا|صليت|تغديت|تغدينا|تعشيت|تعشينا|تريقت|كليت|حليت|سقت|شفت|شفنا|مشيت|ركضت|تمرنت|داومت|اشتغلت|قريت|سهرت|خلصت|مخلص|زرت|زرنا|سويت';
 const EX = '(?:ال|ب|ل)?(?:امتحان|اختبار|كويز|فاينل|ميدتيرم|مدتيرم|ميد)ي?', PT = '(?:ال|ب|بال)?(?:شابتر|شابترات|شابترين|سكشن|سكاشن|سكشنين|فصل|فصول|فصلين|صفحه|صفحات)';
+const NUM_ = '(?:\\d{1,2}(?::\\d\\d)?|واحد|وحده|واحده|اثنين|ثنتين|ثلاثه?|اربعه?|خمسه?|سته?|سبعه?|ثمانيه|ثمان|تسعه?|عشره?|حداعش|اثنعش|ثنعش)', CLOCKY = new RegExp(`(^| )(?:من (?:ال)?(?:ساعه )?|الساعه |لين (?:الساعه )?|لي )${NUM_}(?= |$)`), MONEY = new RegExp(`دينار|دنانير|فلس|كي ?نت|كاش|(^| )(?:و?(?:صرفت|دفعت|شريت|اشتريت|خذيت|اخذت|طلبت|عبيت|حطيت|كلفني|كلفنا|بمبلغ|بسعر)|ب ?${NUM_})(?= |$)`);
 const HOL = '(?:ال|ب|بال|لل)?(?:عطله|عطل|اجازه|اجازات)';
 async function route(t, raw) {
   const n = norm(t), T = TimeLog.parse(t, new Date(), own()), timed = T.min !== null || T.kind === 'start';
@@ -65,6 +66,8 @@ async function route(t, raw) {
   if (has(n, PT)) { if (await chapters(t, n, T)) return; }
   if (has(n, 'خلصت|سلمت|حليت|مخلص') && has(n, '(?:ال)?واجب(?:ات)?') && !timed) { if (await hwDone(n)) return; }
   if (has(n, '(?:ال)?موعد|ذكرني|ذكريني|عزيمه|حجز') && !has(n, PAST + '|صرفت|دفعت|شريت')) return appoint(t, raw, n);
+  /* فعل صار ومعاه ساعة، وبدون أي كلام فلوس: وقت، مو سعر */
+  if ((T.cat || has(n, PAST)) && CLOCKY.test(n) && !MONEY.test(n)) return time(t, n);
   /* «خذيت شاور» وقت، مو شي انشرى، إلا إذا قال فلوس */
   if (has(n, '(?:خذيت|اخذت|باخذ|اخذ|ماخذ) (?:لي )?(?:ال)?(?:شاور|دوش|سبوح)') && !/دينار|دنانير|فلس/.test(n)) return time(t, n);
   const u = Understand(t, M.book(), new Date()); if (u.kind === 'expense') return money(t, u);
@@ -115,11 +118,37 @@ async function time(t, n) {
     txt = (base > T0 ? 'باجر ' : base < T0 ? 'امس ' : '') + t; }
   /* «… ومن هناك بروح …»: موعدين ورا بعض، كل واحد ينفهم بروحه */
   const H = /^(.*?\S)\s+(?:و?(?:بعدها|بعدين|عقبها)\s+)?(?:و?(بروح|اروح|أروح|رحت|طلعت)\s+)?و?من هناك\s+(.+)$/.exec(txt), DW = '(?:اليوم|امس|أمس|البارح|البارحة|البارحه|باجر|بكره|بكرة)', two = H && H[1].replace(new RegExp(`(^|\\s)(${DW}|بروح|اروح|أروح|رحت|و?بعدها|و?بعدين|و?عقبها)(?=\\s|$)`, 'g'), '').trim(), all = x => TimeLog.parseAll(x, new Date(), own(), []);
+  const seq = two ? null : clauses(txt); if (seq) return chain(seq, base, DW);
   const R = two ? [...all(H[1]), ...all([new RegExp(DW).exec(H[1])?.[0], H[2], H[3]].filter(Boolean).join(' '))] : all(txt.replace(/(^|\s)و?من هناك(?=\s|$)/g, ' ').trim()), out = []; let ref = now();
   if (R.length === 1 && !R[0].cat && R[0].min === null && R[0].kind === 'log' && !past) return lost();
   for (let i = R.length - 1; i >= 0; i--) { const r = R[i], d = base ?? dayOf(ref) + r.day; out.unshift({...r, d, s: r.from === null ? null : d * DAY + r.from, e: r.to === null ? null : d * DAY + r.to}); if (r.min && r.from !== null) ref -= r.min; }
   if (R[0].kind === 'start' || R.length === 1 && R[0].on) return begin(out[0], n); if (R[0].kind === 'stop' && !(R.length > 1)) return finish(out[0], n);
   const ready = []; for (const r of out) { const e = await settle(r, n, t); if (e) ready.push(e); } if (ready.length) await keep(ready, t, n);
+}
+/* «قعدت مع زوجتي من 4 لين 5 بعدها رحت تسبحت»: كل شي بروحه. يرجع null إذا هو شي واحد */
+const VERB = '(?:' + PAST + '|قريت|بدرس|براجع|بذاكر|بنام|بروح|بلعب|بتسبح|بسبح|بتغدى|بتغدي|بتعشى|بتعشي|بتريق|بقعد|بصلي|بتمرن|بطلع|بشوف|بمشي|بشتغل|بداوم|بقرا|بقرى)';
+const CUT = /\s+و?(?:من )?(?:بعدها|بعدين|بعده|عقبها|عقبه|بعد جذي|عقب جذي|ثم)(?=\s)/, catOf = x => TimeLog.parse(x, new Date(), own()), full_ = x => { const n = norm(x).replace(/(^| )(?:رحت|بروح|اليوم|امس|باجر|و)(?= |$)/g, ' ').trim(), T = catOf(x); return !!n && (!!T.cat || T.min !== null || T.clock || has(norm(x), VERB) && n.split(' ').length > 1); };
+function clauses(txt) {
+  const A = txt.split(CUT).map(x => x.trim()).filter(Boolean), out = []; for (const x of A) { if (out.length && !full_(x)) out[out.length - 1] += ' ' + x; else out.push(x); }
+  /* «… من 4 لين 5 وتسبحت»: بدون «بعدها»، إذا اللي قبلها له وقت والقسم غير */
+  const more_ = []; for (const x of out) { const W = x.split(/\s+/); let a = 0; for (let i = 1; i < W.length; i++) { if (!/^و.{3}/.test(W[i]) || !has(norm(W[i]).slice(1), VERB)) continue; const L_ = W.slice(a, i).join(' '), R_ = W.slice(i).join(' ').slice(1), p = catOf(L_), q = catOf(R_); if (p.cat && q.cat && p.cat !== q.cat && (p.min !== null || p.clock)) { more_.push(L_); W[i] = W[i].slice(1); a = i; } } more_.push(W.slice(a).join(' ')); }
+  return more_.length > 1 ? more_ : null;
+}
+/* شيين ورا بعض: يسأل عن الناقص بكل واحد باسمه، وبعدها يحفظهم مرة وحدة. اللي ما قال ساعته يبدي لما يخلص اللي قبله */
+async function chain(seq, base, DW) {
+  const day = new RegExp('(^|\\s)(' + DW + ')(?=\\s|$)').exec(seq[0])?.[2], out = [];
+  for (const [i, x0] of seq.entries()) { const x = i && day && !new RegExp('(^|\\s)' + DW + '(?=\\s|$)').test(x0) ? day + ' ' + x0 : x0; for (const r of TimeLog.parseAll(x, new Date(), own(), [])) { const d = base ?? today() + r.day, fix = r.clock && r.from !== null; out.push({...r, on: 0, kind: r.kind === 'plan' ? 'plan' : 'log', d, x, s: fix ? d * DAY + r.from : null, e: fix && r.to !== null ? d * DAY + r.to : null}); } }
+  const plan = out.some(r => r.kind === 'plan' || r.d > today()); if (plan) out.forEach(r => { r.kind = 'plan'; });
+  for (const r of out) {
+    const nm = c => detail(r.src, said, c || '', c ? L.cat(c).n : '') || (c ? (L.sec(c) || PRE.find(p => p.id === c) || L.cat(c)).n : 'هالشي'); if (!r.cat || r.ask.includes('أي قسم')) { const c = await secAsk(`«${nm('')}»، بأي قسم؟`); learn(r.x, c); r.cat = c; r.ask = []; }
+    if (!r.min) { r.min = await durAsk(`${nm(r.cat)}: ${plan ? 'كم تاخذ' : 'كم قعدت'}؟`, r.cat); if (r.s !== null) r.e = r.s + r.min; }
+  }
+  let k = out.findIndex(r => r.s !== null); if (k < 0) { const sum = out.reduce((a, r) => a + r.min, 0); k = 0; out[0].s = plan ? out[0].d * DAY + await hourAsk('الساعة كم تبدي؟') : out[0].d === today() ? now() - sum : out[0].d * DAY + await hourAsk('متى بديت؟'); }
+  if (out[k].e === null) out[k].e = out[k].s + out[k].min;
+  const res = [], put = async (i, s, e) => { const r = out[i]; r.s = s; r.e = e; r.min = e - s; const z = await settle(r, norm(r.x), r.x); if (z) res[i] = z; return z; };
+  let q = await put(k, out[k].s, out[k].e); const a0 = q; for (let i = k + 1; i < out.length; i++) { const own_ = out[i].s !== null && out[i].s >= q.e, s = own_ ? out[i].s : q.e; let e = s + out[i].min; if (!plan && e > now() && now() - s >= 5) e = now(); q = await put(i, s, e); }
+  q = a0; for (let i = k - 1; i >= 0; i--) q = await put(i, q.s - out[i].min, q.s);
+  await keep(res, out.map(r => r.x).join(' '), '');
 }
 async function lost() { const v = await pick('ما فهمت عليك. شنو تقصد؟', [['t', 'شي سويته', 'وأختار القسم والوقت'], ['p', 'موعد جاي'], ['m', 'مصروف'], ['a', 'أقولها مرة ثانية']]); if (v === 'a') return open(said); if (v === 'm') { const a = await price(0, []), c = await pick('أي فئة؟', M.book().cats.map(z => [z.id, z.name]), {two: 1}), r = M.add({id: uid(), a, c, n: '', d: iso(today()), p: M.book().lastP, t: Date.now()}); return paid(r.list, r.where, r.list.map(x => x.id)); }
   const c = await secAsk(v === 't' ? 'شنو سويت؟' : 'شنو الموعد؟'); const r = {cat: c, kind: v === 't' ? 'log' : 'plan', d: today(), s: null, e: null, min: null, ask: []}; const e = await settle(r, '', ''); if (e) { learn(said, c); await keep([e], said, ''); } }

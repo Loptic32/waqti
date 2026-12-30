@@ -22,6 +22,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-v
 svg{display:block;flex:none}
 :root{--navh:82px;--sab:env(safe-area-inset-bottom,0px);--sat:env(safe-area-inset-top,0px);--w:min(100vw,480px);--vh:100vh;--fh:max(var(--vh),calc(var(--w)*2.16505));--fw:calc(var(--fh)/2.16505)}
 @supports(height:100dvh){:root{--vh:100dvh}}
+/* الآيفون المثبت: ios ينزل الكلام عن ضباب النظام فوق، وshort لما الشاشة تنحسب أقصر */
+.ios{--sat:calc(env(safe-area-inset-top,0px) + 18px)}
+.short{--sab:0px;--navh:74px}html.short,.short body{background:var(--strip,var(--bar))}html.short:has(#nav[hidden]),html.short:has(#nav[hidden]) body{background:var(--bar)}html.short:has(#sheet:not([hidden])),html.short:has(#sheet:not([hidden])) body{background:var(--sheet)}.short #nav{background:var(--strip);-webkit-backdrop-filter:none;backdrop-filter:none}
 #app{position:fixed;inset:0;width:var(--w);margin:0 auto;overflow:hidden;background:var(--bar)}
 
 /* المشهد: الصورة الثابتة دايماً، والمقطع فوقها إذا موجود */

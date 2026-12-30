@@ -3,7 +3,7 @@ import {$, esc, now, today, iso, weekOf, fromIso, clock, spanN} from './util.js'
 import {S, load, save, onChange, full} from './store.js';
 import {theme, scene, setPart, onRoute, go, back, refresh, layers, popLayer, toast, I, micI, motion, icon} from './ui.js';
 import * as T from './pages/today.js'; import * as W from './pages/week.js'; import * as MO from './pages/month.js'; import * as SU from './pages/subjects.js'; import * as E from './pages/exam.js'; import * as G from './pages/goals.js'; import * as ST from './pages/settings.js'; import * as A from './pages/start.js';
-import * as V from './voice.js'; import * as M from './money.js'; import * as N from './alerts.js'; import * as U from './update.js'; import {openItem, addItem, fillGap} from './forms.js'; import {download} from './backup.js'; import {cat, settle, label} from './line.js'; import {addE, snap} from './store.js'; import {sheet} from './ui.js'; import {kd, span} from './util.js';
+import {isIOS, installed} from './config.js'; import * as V from './voice.js'; import * as M from './money.js'; import * as N from './alerts.js'; import * as U from './update.js'; import {openItem, addItem, fillGap} from './forms.js'; import {download} from './backup.js'; import {cat, settle, label} from './line.js'; import {addE, snap} from './store.js'; import {sheet} from './ui.js'; import {kd, span} from './util.js';
 
 const page = $('#page');
 const R = [[/^#\/?$/, () => T.render(page), 0], [/^#\/day(?:\/(\d{4}-\d\d-\d\d))?$/, m => T.dayPage(page, m[1]), 0], [/^#\/month(?:\/(\d{4}-\d\d))?$/, m => MO.render(page, m[1]), 1], [/^#\/fill$/, () => T.fillPage(page), 0], [/^#\/week(?:\/(\d{4}-\d\d-\d\d))?$/, m => W.render(page, m[1]), 1], [/^#\/subs(?:\/(\w+))?$/, m => SU.render(page, m[1]), 2], [/^#\/syl$/, () => SU.syllabus(page), 2], [/^#\/exam\/(\w+)(?:\/(at|n))?$/, m => E.render(page, m[1], m[2]), 2], [/^#\/goals(?:\/([dmb]))?$/, m => G.render(page, m[1]), 3], [/^#\/goal(?:\/(big|day))?$/, m => G.add(page, m[1]), 3], [/^#\/big\/(\w+)$/, m => G.bigPage(page, m[1]), 3],
@@ -36,6 +36,13 @@ document.addEventListener('click', e => {
   if (b = q('[data-item]')) return openItem(b.dataset.item, +b.dataset.day); if (b = q('[data-act]')) ACT[b.dataset.act]?.(b);
   if (q('.sc0') || e.target.id === 'vb' || q('.hd')) V.shut();
 });
+/* الآيفون المثبت: iOS مرات يحسب الشاشة أقصر من صجها (WebKit 313800) ويتم شريط تحت ما نقدر نرسم فيه.
+   نحاول نرجعها بعد الكيبورد، وإذا ما رجعت نلوّن الشريط بلون الأزرار اللي تحت عشان يصير منها. وios: الساعة والتاريخ ينزلون عن الضباب اللي فوق */
+const root = document.documentElement, short = () => { const g = screen.height - innerHeight, on = innerWidth === screen.width && innerHeight > innerWidth && g > 20 && g < 110; root.classList.toggle('short', on); return on; };
+if (isIOS && installed()) {
+  root.classList.add('ios'); short(); for (const e of ['resize', 'pageshow', 'orientationchange']) addEventListener(e, () => setTimeout(short, 60)); document.addEventListener('visibilitychange', () => setTimeout(short, 200));
+  document.addEventListener('focusout', () => setTimeout(() => { if (/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || !short()) return; const a = $('#app'), K = [page, $('#vb'), $('#sheet .bx')].filter(Boolean).map(x => [x, x.scrollTop]); a.style.display = 'none'; void a.offsetHeight; a.style.display = ''; for (const [x, y] of K) x.scrollTop = y; motion(); setTimeout(short, 80); }, 160));
+}
 /* ارتفاع الكيبورد */
 const vv = window.visualViewport, kb = () => { const k = vv ? Math.max(0, innerHeight - vv.height - vv.offsetTop) : 0; document.documentElement.style.setProperty('--kb', (k > 80 ? k : 0) + 'px'); if (scrollY) scrollTo(0, 0); }; vv?.addEventListener('resize', kb); vv?.addEventListener('scroll', kb);
 let wide = innerWidth; addEventListener('resize', () => { const w = innerWidth !== wide; wide = innerWidth; if (!$('#voice').hidden || !$('#sheet').hidden) return; if (w) refresh(); else T.fit(); });
