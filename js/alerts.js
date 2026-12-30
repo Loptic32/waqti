@@ -29,14 +29,20 @@ export const ready = () => !!PUSH_URL;
 export const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 export const state = () => !ready() ? 'none' : isIOS && !installed() ? 'install' : !can() ? 'no' : S.set.push && Notification.permission === 'granted' && S.dev ? 'on' : Notification.permission === 'denied' ? 'denied' : 'off';
 const call = async (m, p, body) => { const r = await fetch(PUSH_URL + p, {method: m, headers: body ? {'content-type': 'application/json'} : {}, body: body && JSON.stringify(body)}); if (!r.ok) throw Error(r.status); return r.json(); };
+/* عنوان هالجهاز عند خدمة التنبيه. إذا المفتاح تغير نسوي عنوان يديد */
+async function address() {
+  const reg = await navigator.serviceWorker.ready, {key: pub} = await call('GET', '/key'); let s = await reg.pushManager.getSubscription(); if (s) { const o = s.options?.applicationServerKey; if (o && b64(new Uint8Array(o)) !== pub) { await s.unsubscribe(); s = null; } }
+  s ||= await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: un64(pub)}); const j = s.toJSON(); return {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth};
+}
 /* لازم تنادى من ضغطة، عشان الآيفون يقبل يسأل عن الإذن */
 export async function enable() {
-  if (await Notification.requestPermission() !== 'granted') return 'denied'; const reg = await navigator.serviceWorker.ready, {key: pub} = await call('GET', '/key'); let s = await reg.pushManager.getSubscription(); if (s) { const o = s.options?.applicationServerKey; if (o && b64(new Uint8Array(o)) !== pub) { await s.unsubscribe(); s = null; } }
-  s ||= await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: un64(pub)}); const j = s.toJSON(); S.dev = {id: S.dev?.id || b64(crypto.getRandomValues(new Uint8Array(18))), sub: {endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth}}; S.set.push = 1; save(); await send(true); return 'on';
+  if (await Notification.requestPermission() !== 'granted') return 'denied'; S.dev = {id: S.dev?.id || b64(crypto.getRandomValues(new Uint8Array(18))), sub: await address()}; S.set.push = 1; save(); await send(true); return 'on';
 }
+/* المتصفح يبدل العنوان بروحه مرات، والقديم ما يوصل عليه شي. فنتأكد منه كل ما ينفتح البرنامج */
+export async function renew() { if (state() !== 'on') return; const a = await address(); if (state() !== 'on') return; if (JSON.stringify(a) !== JSON.stringify(S.dev.sub)) { S.dev.sub = a; save(); } await send(true); }
 export async function disable() { const d = S.dev; S.set.push = 0; S.dev = null; save(); try { if (d) await call('DELETE', '/d/' + d.id); const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); await s?.unsubscribe(); } catch (e) { console.warn('push off', e.message); } }
 let last = '', tm = 0;
 export async function send(force) { if (state() !== 'on') return; const L_ = plan(), k = JSON.stringify([L_, S.set.hide]); if (k === last && !force) return; await call('PUT', '/d/' + S.dev.id, {sub: S.dev.sub, items: await sealed(L_)}); last = k; }
 /* والبرنامج مفتوح: ينبه داخله بعد */
 let seen = now(); export function tick(show) { const n = now(); if (n <= seen) return; for (const a of plan(seen, 1)) if (a.t <= epoch(n)) show(a); seen = n; }
-export function start() { onChange(() => { clearTimeout(tm); tm = setTimeout(() => send().catch(e => console.warn('push', e.message)), 3000); }); send().catch(() => {}); }
+export function start() { onChange(() => { clearTimeout(tm); tm = setTimeout(() => send().catch(e => console.warn('push', e.message)), 3000); }); renew().catch(e => { console.warn('push', e.message); send().catch(() => {}); }); }
