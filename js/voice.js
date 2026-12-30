@@ -194,7 +194,9 @@ async function prayed(t, n) {
   const w = whichPray(n), i = PI[w], len0 = /ين$/.test(PT_[w]) ? 20 : 15, rest = n.replace(new RegExp(`(^| )و?(?:${Object.values(PN).join('|')})(?= |$)`, 'g'), ' ').replace(/(^| )(?:و?ال)?فضيله(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
   const T = TimeLog.parse(rest, new Date(), own()), past = has(n, 'صليت|صلينا|مصلي'), t0 = now(), d = today() + (T.day || 0), nowSaid = has(n, 'الحين|هالحين|توني|توه|قاعد|بادي|رايح|خلصت');
   let len = T.min || len0; const p = P.points(d)[i], f = P.fadila(d).find(x => x.i === i), good = (w === 'asr' || w === 'isha') && f ? f.s : p?.s ?? null; let s;
-  if (T.from !== null && T.from !== undefined && T.clock) { let m = T.from; if (i && m < 720) m += 720; if (!i && m >= 720) m -= 720; s = d * DAY + m; }
+  /* «صليت العصر الساعة 3»: الساعة بروحها تنقرا من صيغة الموعد */
+  const at = !T.clock ? null : T.from ?? TimeLog.parse('باجر بصلي ' + rest.replace(/(^| )(?:و?(?:صليت|صلينا|مصلي)|اليوم|امس|البارح|البارحه|توني|توه)(?= |$)/g, ' ').trim(), new Date(), own()).from;
+  if (at !== null && at !== undefined) { let m = at; if (i && m < 720) m += 720; if (!i && m >= 720) m -= 720; s = d * DAY + m; }
   else if (past) { const near_ = d === today() && (nowSaid || T.min || good === null || t0 - good < 75 && t0 >= (p?.s ?? 0)); if (near_) s = t0 - len; else { const v = await pick('متى صليت؟', [...(d === today() ? [[-1, 'توني خلصت']] : []), ...(good !== null && good + len <= t0 ? [[good, f && good === f.s ? 'وقت الفضيلة' : 'على وقتها', clock(good)]] : []), [-2, 'أحدد الساعة']]); s = v === -1 ? t0 - len : v === -2 ? d * DAY + await hourAsk('متى صليت؟') : v; } }
   else if (d === today() && (nowSaid || good === null || p && t0 >= p.s && !(has(n, 'فضيله|الفضيله') && f && f.s > t0))) s = t0; else s = good ?? d * DAY + await hourAsk('الساعة كم؟');
   if (past && s + len > t0) { if (t0 - s >= 5) len = t0 - s; else s = t0 - len; }
