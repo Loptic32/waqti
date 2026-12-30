@@ -5,6 +5,7 @@ import {S, save, snap, addE, delE, getE} from './store.js';
 import * as L from './line.js'; import * as M from './money.js'; import * as X from './exams.js';
 import {I, micI, badge, opt, hdr, frame, sceneArt, pushLayer, popLayer, layers, go, toast, motion, col, refresh, sheet} from './ui.js';
 import {PRE} from './data.js'; import {secChips, editItem, openItem, resolve, itemForm, repText} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet} from './pages/today.js'; import {openApp} from './pages/settings.js';
+import {editOff, offText} from './pages/subjects.js';
 /* global Hear, Understand, TimeLog, Exam */
 const CANCEL = Symbol('cancel'), QUIET = 2000; let vb, box, run = 0, kill = null, said = '', idle = 0, ctx = null;
 export const setCtx = f => { ctx = f; };
@@ -47,9 +48,11 @@ export async function submit(raw) {
 const has = (t, r) => new RegExp('(^| )و?(?:' + r + ')(?= |$)').test(t);
 const PAST = 'درست|راجعت|ذاكرت|سبحت|تسبحت|تحممت|تروشت|اغتسلت|نمت|رقدت|قعدت|قعدنا|كنت|كنا|رحت|رحنا|طلعت|طلعنا|لعبت|لعبنا|صليت|تغديت|تغدينا|تعشيت|تعشينا|تريقت|كليت|حليت|سقت|شفت|شفنا|مشيت|ركضت|تمرنت|داومت|اشتغلت|قريت|سهرت|خلصت|مخلص|زرت|زرنا|سويت';
 const EX = '(?:ال|ب|ل)?(?:امتحان|اختبار|كويز|فاينل|ميدتيرم|مدتيرم|ميد)ي?', PT = '(?:ال|ب|بال)?(?:شابتر|شابترات|شابترين|سكشن|سكاشن|سكشنين|فصل|فصول|فصلين|صفحه|صفحات)';
+const HOL = '(?:ال|ب|بال|لل)?(?:عطله|عطل|اجازه|اجازات)';
 async function route(t, raw) {
   const n = norm(t), T = TimeLog.parse(t, new Date(), own()), timed = T.min !== null || T.kind === 'start';
   if (!/^#\/exam/.test(location.hash) && !has(n, EX)) { const m = howLong(n); if (has(n, '(?:ال|ب|لل)?(?:مؤقت|موقت|تايمر)') || m && has(n, 'نبهني|نبهيني') && !has(n, 'قبل')) return alarm(t, n, T, m); }
+  if (has(n, HOL) && !has(n, PAST + '|صرفت|دفعت|شريت|خذيت|كم|شكثر|ساعه|ساعتين|ساعات|دقيقه|دقايق') && !has(n, EX)) return holiday(raw, n);
   const wd = weekdays(n), daily = has(n, 'باليوم|يوميا|كل يوم'); if ((wd.length || daily && has(n, 'ابي|هدفي|هدف|ناوي|لازم')) && !has(n, PAST + '|صرفت|دفعت|شريت') && !has(n, EX)) return every(t, n, wd.length ? wd : [0, 1, 2, 3, 4, 5, 6]);
   if (ctx && await ctx(t, n)) return;
   if (has(n, 'رتب|رتبي|رتبلي|ترتيب') && has(n, 'يومي|اليوم|لي')) { go('#/day'); return reSheet(); }
@@ -206,6 +209,18 @@ async function appoint(t, raw, n) {
   if (!nm) nm = await typed('شنو الموعد؟', '<input class="in" maxlength="40" aria-label="اسم الموعد">', 'تمام', b => $('input', b).value.trim()); if (!rem && !/^موعد|عزيم|حجز/.test(nm)) nm = (has(n, '(?:ال)?موعد') ? 'موعد ' : has(n, 'عزيمه') ? 'عزيمة ' : 'حجز ') + nm;
   const d = (r && await dayFix(r, t)) ?? await dayAsk(), m = r?.time ? toMin(r.time) : await timeAsk('الساعة كم؟'), len = rem ? 15 : await pick('كم ياخذ؟', [[30, 'نص ساعة'], [60, 'ساعة'], [120, 'ساعتين'], [180, '3 ساعات']], {two: 1}), s = d * DAY + m; let rd = 0; if (!rem) rd = await pick('الطريق له كم؟', [[0, 'ما في طريق'], [15, 'ربع ساعة'], [30, 'نص ساعة'], [45, '45 دقيقة']], {two: 1});
   await keep([{s, e: s + len, c: 'other', n: nm, k: s + len <= now() ? 'l' : 'p', fix: 1, ...(rd ? {road: rd} : {})}], '', n);
+}
+
+/* ---------- العطل: «عندي عطلة من الخميس لين الأحد». إذا اليوم مو واضح، يفتح له النموذج ---------- */
+const MN = 'يناير|فبراير|مارس|ابريل|مايو|يونيو|يوليو|اغسطس|سبتمبر|اكتوبر|نوفمبر|ديسمبر', WKD = '(?:يوم )?(?:ال)?(?:احد|اثنين|ثلاثاء|ثلاثا|اربعاء|اربعا|خميس|جمعه|سبت)';
+function oneDay(x) { x = x.trim(); if (!x) return null; const T0 = today(); if (has(x, '(?:عقب|بعد) (?:باجر|بكره)')) return {d: T0 + 2}; if (has(x, 'باجر|بكره')) return {d: T0 + 1}; if (has(x, 'اليوم')) return {d: T0}; const r = dayWord(x, x); return r && !r.bad ? {d: r.day, wk: !r.date} : null; }
+function holiday(raw, n) {
+  const at = n.search(new RegExp('(?:^| )' + HOL + '(?= |$)')), q = n.slice(at).trim().replace(/^\S+ ?/, ''), pre = n.slice(0, at), R = /^(.*?)(?:(?:^| )من )?((?:(?! من ).)*?) (?:لين|الي|لحد|حتي) (.+)$/.exec(' ' + q), mon = x => new RegExp('(' + MN + ')').exec(x)?.[1]; let a = null, b = null;
+  if (R) { b = oneDay(R[3]); a = oneDay(R[2]) || (mon(R[3]) && !mon(R[2]) ? oneDay(R[2].replace(/^.*?(\S+)$/, '$1') + ' ' + mon(R[3])) : null); if (a && b) while (b.wk && b.d < a.d) b.d += 7; }
+  else { a = oneDay(q) || oneDay(pre); const k = has(n, 'اسبوعين') ? 14 : has(n, 'اسبوع') ? 7 : has(n, 'يومين') ? 2 : +(/(\d+) (?:ايام|يوم)(?= |$)/.exec(n)?.[1] || 1); if (a) b = {d: a.d + Math.max(1, Math.min(120, k)) - 1}; }
+  const nm = q.replace(new RegExp(`(^| )(من|لين|يوم|باجر|بكره|عقب|بعد|اليوم|اسبوع|اسبوعين|يومين|\\d|${WKD}(?= |$)).*$`), '').trim(), kind = /اجاز/.test(n) ? 'إجازة' : 'عطلة', name = nm ? (kind + ' ' + pretty(nm, raw)).slice(0, 30) : kind;
+  if (!a || !b || b.d < a.d || b.d < today()) { go('#/subs'); return editOff(null, {n: nm ? name : '', a: a ? iso(a.d) : '', b: a && b && b.d >= a.d ? iso(b.d) : ''}); }
+  const u = snap(), o = {id: uid(), n: name, a: iso(a.d), b: iso(b.d)}; S.off.push(o); save(); done({ic: 'day', t: o.n, s: offText(o) + '. المحاضرات ما تطلع فيها', undo: u, b2: ['عدّل', () => { go('#/subs'); editOff(S.off.find(z => z.id === o.id)); }]});
 }
 
 /* ---------- الواجبات ---------- */

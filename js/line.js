@@ -13,7 +13,9 @@ export const roadOf = e => e.k === 'r' || e.k === 'pr' ? 0 : e.road ?? (sec(e.c)
 
 /* الجدول الأسبوعي: برمضان نستعمل جدول رمضان إذا موجود */
 const ram = day => isRamadan(day) && S.week.some(w => w.ram);
-export const classes = day => { if (day < S.mat) return []; const r = ram(day), d = dow(day); return S.week.filter(w => !!w.ram === r && w.d === d).map(w => ({id: 'w:' + w.id + ':' + iso(day), s: day * DAY + w.a, e: day * DAY + w.b, c: w.c, sub: w.sub, n: w.n || '', at: w.at || '', road: w.road, k: 'w', fix: 1})).concat(reps(day)).filter(x => !S.skip[x.id]); };
+/* العطل (S.off): من يوم لين يوم. المحاضرات ما تطلع فيها ولا تنبه، والمواعيد اللي تتكرر تتم */
+export const offOn = day => { const d = iso(day); return S.off.find(o => o.a <= d && d <= o.b); };
+export const classes = day => { if (day < S.mat) return []; const r = ram(day), d = dow(day), off = S.off.length && offOn(day); return (off ? [] : S.week).filter(w => !!w.ram === r && w.d === d).map(w => ({id: 'w:' + w.id + ':' + iso(day), s: day * DAY + w.a, e: day * DAY + w.b, c: w.c, sub: w.sub, n: w.n || '', at: w.at || '', road: w.road, k: 'w', fix: 1})).concat(reps(day)).filter(x => !S.skip[x.id]); };
 /* المواعيد اللي تتكرر: كل يوم، أو أيام يختارها. تمشي مثل الجدول: تغيير يوم واحد ما يغيّر الباجي. b ممكن تعدي نص الليل */
 const reps = day => S.rep.filter(r => r.from <= day && !(r.to < day) && r.days.includes(dow(day))).map(r => ({id: 'r:' + r.id + ':' + iso(day), s: day * DAY + r.a, e: day * DAY + r.b, c: r.c, sub: r.sub, n: r.n || '', road: r.road, k: 'w', rep: r.id, fix: 1}));
 export const rep = id => S.rep.find(r => r.id === id);
