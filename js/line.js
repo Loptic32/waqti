@@ -33,7 +33,7 @@ function raw(a, b) {
 }
 /* الطريق روحة وردة لكل موعد برا البيت. ما في ردة إذا قال «أروح مكان ثاني» (back: 0)، أو الموعد اللي عقبه قريب وما يمديه يرجع.
    ومحاضرتين ورا بعض روحة وردة وحدة. يرجع {go, back, from} لكل موعد */
-const NEAR = 480, SEP = 15;
+const NEAR = 480;
 function trips(W) {
   const F = W.filter(x => x.k !== 't' && roadOf(x)).sort((x, y) => x.s - y.s || x.e - y.e), o = new Map();
   const direct = (p, x) => x.s - p.e < NEAR && (p.back === 0 || x.s - p.e < roadOf(p) + roadOf(x)), same = (p, x) => p.c === x.c && sec(x.c)?.away && (x.c === 'uni' || p.back !== 0);
@@ -52,13 +52,16 @@ function roads(W) {
   }
   return o;
 }
-/* ربع ساعة تقريباً لكل صلاة، على وقتها. وإذا كان مشغول، أول ما يفضى قبل لا يطلع وقتها. وإذا كاتب صلاته بنفسه ما نحط شي */
+/* وقت تقريبي لكل صلاة على وقتها: الصبح 15، والظهرين والعشائين 20. وإذا كان مشغول، أول ما يفضى قبل لا يطلع وقتها. وإذا كاتب صلاته بنفسه ما نحط شي.
+   pw: أي صلاة كتب. إذا كتب العصر بروحها (الفضيلة)، يتم للظهر بروحها 15 قبلها. ونفس الشي العشاء */
+export const PLEN = [15, 20, 20]; const FIRST = [null, 'صلاة الظهر', 'صلاة المغرب'], LATE = [null, 'asr', 'isha'];
 function prays(W, a, b) {
   const o = [], from = S.from || S.since * DAY; let busy;
   for (let d = dayOf(a); d <= dayOf(b - 1); d++) P.points(d).forEach((p, i) => {
-    const T = P.at(d), z = d * DAY + ([T.sunrise, T.sunset, P.midnight(d)][i] ?? [T.subh + 60, T.maghrib, T.maghrib + 300][i]); if (p.s < from || W.some(e => e.c === 'pray' && e.s < z && e.e > p.s - 10)) return;
+    const T = P.at(d); let z = d * DAY + ([T.sunrise, T.sunset, P.midnight(d)][i] ?? [T.subh + 60, T.maghrib, T.maghrib + 300][i]); if (p.s < from) return;
+    const mine = W.filter(e => e.c === 'pray' && e.s < z && e.e > p.s - 10), one = mine.length && mine.every(e => LATE[i] && e.pw === LATE[i]); if (mine.length && !one) return; const len = one ? 15 : PLEN[i], n = one ? FIRST[i] : p.n; if (one) z = Math.min(...mine.map(e => e.s));
     busy ||= union(W.map(e => [e.s, e.e]).concat(S.exams.map(examEv).filter(Boolean).map(v => [v.s, v.s + 120])));
-    const q = minus([p.s, z], busy).find(([s, e]) => e - s >= (s === p.s ? 10 : SEP)); if (q) o.push({id: 'pa:' + d + ':' + i, s: q[0], e: Math.min(q[1], q[0] + SEP), c: 'pray', n: (q[0] === p.s ? '' : 'وقت ') + p.n, k: 'pa', of: p.id});
+    const q = minus([p.s, z], busy).find(([s, e]) => e - s >= (s === p.s ? 10 : len)); if (q) o.push({id: 'pa:' + d + ':' + i, s: q[0], e: Math.min(q[1], q[0] + len), c: 'pray', n: (q[0] === p.s ? '' : 'وقت ') + n, pn: n, k: 'pa', of: p.id});
   });
   return o;
 }
@@ -91,7 +94,7 @@ export function next(k = 3, n = now(), prayers = true, reach = 2 * DAY) {
   return L.sort((x, y) => x.s - y.s || (x.k === 'pr') - (y.k === 'pr')).slice(0, k);
 }
 /* كل يوم بترتيبه، مع الصلوات والامتحانات. الصلاة اللي على وقتها سطر واحد: النقطة ومعاها المدة (len) */
-export function dayList(day) { const a = day * DAY, B = between(a, a + DAY), at = new Map(B.filter(e => e.k === 'pa').map(e => [e.of, e])), R = P.points(day).map(p => at.get(p.id)?.s === p.s ? {...p, len: at.get(p.id).e - p.s} : p), one = new Set(R.filter(p => p.len).map(p => p.id)), L = B.filter(e => !one.has(e.of)).concat(R); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) L.push(v); } return L.sort((x, y) => x.s - y.s || x.e - y.e); }
+export function dayList(day) { const a = day * DAY, B = between(a, a + DAY), at = new Map(B.filter(e => e.k === 'pa').map(e => [e.of, e])), R = P.points(day).map(p => at.get(p.id)?.s === p.s ? {...p, n: at.get(p.id).pn, len: at.get(p.id).e - p.s} : p), one = new Set(R.filter(p => p.len).map(p => p.id)), L = B.filter(e => !one.has(e.of)).concat(R); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) L.push(v); } return L.sort((x, y) => x.s - y.s || x.e - y.e); }
 
 /* ---------- التداخل ---------- */
 export const clash = (s, e, but = []) => between(s, e, true).filter(x => !x.x && x.s < e && x.e > s && !but.includes(x.id) && !(x.id === 'timer'));
@@ -120,7 +123,7 @@ const home = x => x.back === 0 ? 0 : roadOf(x);
 export function rearrange(n = now(), missed = []) {
   const day = dayOf(n), end = (day + 1) * DAY, L = between(n, end, true).filter(x => x.k !== 't'), late = log.filter(x => missed.includes(x.id)).map(x => ({...x}));
   const go = x => x.k === 'p' && !x.fix && x.s > n && !missed.includes(x.id), fixed = L.filter(x => !go(x) && !missed.includes(x.id)), move = late.concat(L.filter(go));
-  const block = fixed.map(x => [x.s - roadOf(x), x.e]); for (const p of P.points(day)) block.push([p.s, p.s + SEP]); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) block.push([v.s - 30, v.s + 120]); }
+  const block = fixed.map(x => [x.s - roadOf(x), x.e]); P.points(day).forEach((p, i) => block.push([p.s, p.s + PLEN[i]])); for (const x of S.exams) { const v = examEv(x); if (v && dayOf(v.s) === day) block.push([v.s - 30, v.s + 120]); }
   /* back: وفيها الردة للبيت، حق المواعيد اللي بالبيت */
   const out = [], far = union(block.filter(b => b[1] > n)), back = union(block.concat(fixed.map(x => [x.s, x.e + home(x)])).filter(b => b[1] > n)); let t = Math.ceil(n / 5) * 5, hm = 0;
   for (const x of move) {

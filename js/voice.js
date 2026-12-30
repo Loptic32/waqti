@@ -2,7 +2,7 @@
    أي شك بالسعر أو اليوم أو الشابتر = سؤال بخيارات. ما ينحفظ تخمين أبداً. */
 import {$, esc, now, today, dayOf, DAY, clock, clockP, clockAP, span, spanN, about, hrs, hoursT, kd, parseKd, iso, fromIso, near, dayText, dow, toMin, hhmm, uid, norm, DAYS, cnt, weekOf, days} from './util.js';
 import {S, save, snap, addE, delE, getE} from './store.js';
-import * as L from './line.js'; import * as M from './money.js'; import * as X from './exams.js';
+import * as L from './line.js'; import * as P from './pray.js'; import * as M from './money.js'; import * as X from './exams.js';
 import {I, micI, badge, opt, hdr, frame, sceneArt, pushLayer, popLayer, layers, go, toast, motion, col, refresh, sheet} from './ui.js';
 import {PRE} from './data.js'; import {secChips, editItem, openItem, resolve, itemForm, repText} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet} from './pages/today.js'; import {openApp} from './pages/settings.js';
 import {editOff, offText} from './pages/subjects.js';
@@ -55,6 +55,7 @@ async function route(t, raw) {
   if (has(n, HOL) && !has(n, PAST + '|صرفت|دفعت|شريت|خذيت|كم|شكثر|ساعه|ساعتين|ساعات|دقيقه|دقايق') && !has(n, EX)) return holiday(raw, n);
   const wd = weekdays(n), daily = has(n, 'باليوم|يوميا|كل يوم'); if ((wd.length || daily && has(n, 'ابي|هدفي|هدف|ناوي|لازم')) && !has(n, PAST + '|صرفت|دفعت|شريت') && !has(n, EX)) return every(t, n, wd.length ? wd : [0, 1, 2, 3, 4, 5, 6]);
   if (ctx && await ctx(t, n)) return;
+  if (PRAYV.test(n) && whichPray(n) && !NOPRAY.test(n) && TimeLog.parseAll(t, new Date(), own(), []).length === 1) return prayed(t, n);
   if (has(n, 'رتب|رتبي|رتبلي|ترتيب') && has(n, 'يومي|اليوم|لي')) { go('#/day'); return reSheet(); }
   if (has(n, 'عبي|عبيلي|اعبي') && has(n, 'المجهول|مجهول|الوقت')) return go('#/fill');
   if (has(n, 'كم|شكثر|وين') && has(n, 'راح|درست|صرفت|صرفنا|باقي|نمت|قعدت') && !timed) return go(has(n, 'باقي') && S.exams.length ? '#/subs' : '#/week');
@@ -142,7 +143,7 @@ async function settle(r, n, t) {
 }
 /* التداخل: يسأل شنو الصج، وبعدها يحفظ */
 async function keep(list, t, n) {
-  const u = snap(), pre = []; for (const x of list) {
+  const u = kept || snap(), pre = []; kept = null; for (const x of list) {
     for (let g = 0; g < 4; g++) { const C = L.clash(x.s, x.e).filter(y => !pre.some(p => p[0].id === y.id)); if (!C.length || x.x) break; const one = C.length === 1, y = one ? C[0] : {s: Math.min(...C.map(q => q.s)), e: Math.max(...C.map(q => q.e)), n: [...new Set(C.map(L.label))].join(' و')}, nx = L.label(x), ny = one ? L.label(y) : y.n, fut = x.s >= now(), [a, b] = fut ? L.freeAfter(x.s, x.e) : L.freeBefore(x.s, x.e);
       const v = await wait(ok => { let cur = 0; const same = one && x.c === y.c && (x.sub || '') === (y.sub || '') && !y.n, O = same ? [[1, `خله من ${clock(x.s)} لين ${clock(x.e)}`, 'بدل المكتوب'], [4, `اجمعهم: من ${clock(Math.min(x.s, y.s))} لين ${clock(Math.max(x.e, y.e))}`]] : [[1, one ? `${nx} بدل ${The(ny)}` : `${nx} بدلهم`], [2, one ? 'الثنتين مع بعض' : 'كلهم مع بعض'], fut ? [3, 'غيّر الوقت', `أول وقت فاضي ${dayOf(a) !== dayOf(x.s) ? near(dayOf(a)) + ' ' : ''}${clock(a)} – ${clock(b)}`] : [3, one ? `${The(ny)} صح` : 'المكتوب صح', `وأحط ${The(nx)} قبلها، ${dayOf(a) !== dayOf(x.s) ? near(dayOf(a)) + ' ' : ''}${clock(a)} – ${clock(b)}`]], hit = e => { const o = e.target.closest('[data-o]'); if (o) { cur = +o.dataset.o; paint(); } if (e.target.closest('.big')) ok(O[cur][0]); }, paint = () => show(`<div class="card ask"><b>مكتوب عندك ${esc(ny)} من <span class="num">${clock(y.s)}</span> لين <span class="num">${clock(y.e)}</span>. ${fut ? 'شنو تبي؟' : 'شنو الصج؟'}</b><div class="g1">${O.map((o, i) => opt(o[1], o[2], i === cur, 0, `data-o="${i}"`)).join('')}</div></div><button class="big">احفظ</button>`, hit); paint(); });
       if (v === 1) for (const q of C) pre.push([q, x.s, x.e]); if (v === 4) { x.s = Math.min(x.s, y.s); x.e = Math.max(x.e, y.e); pre.push([y, y.s, y.e]); } if (v === 2) x.x = 1; if (v === 3) { x.s = a; x.e = b; } }
@@ -152,7 +153,7 @@ async function keep(list, t, n) {
   for (const [y, a, b] of pre) L.carve(y, a, b); const A = addE(list.map(x => { const r = L.roadOf(x); return r ? {...x, road: r} : x; })), w = weekOf(today()) * DAY, c = A[0].c, _ = after && [...L.tripsIn(A[0].s, A[0].e).values()].filter(o => o.x.e <= A[0].s).slice(-1).forEach(o => L.change(o.x, {back: 0})), wk = L.sumOf(c, w, now()), subs = ['study', 'uni', 'hw'].includes(c) && !A[0].sub && S.subs.length && A.length === 1;
   const s1 = e => (dayOf(e.s) !== today() && !(dayOf(e.e - 1) === today() && e.s < today() * DAY) ? near(dayOf(e.s)) + '، ' : '') + `من ${clock(e.s)} لين ${clock(e.e)}`, tp = A[0].s > now() && L.tripsIn(A[0].s, A[0].e).get(A[0].id), r = L.roadOf(A[0]);
   done({row: A.map(e => ({ic: e.c, t: `${L.label(e)}، ${span(e.e - e.s)}`, s: s1(e)})), undo: u, edit: () => editTime(A, t),
-    extra: (subs ? `<div class="card ask" style="padding:12px 16px"><b style="font-size:17px;margin-bottom:9px">أي مادة؟</b><div class="cx">${S.subs.map(s => `<button data-u="${s.id}">${esc(s.n)}</button>`).join('')}</div></div>` : '') + (A[0].s > now() ? r ? (tp?.go ? `<div class="card r sb" style="padding:12px 16px;font-size:17px;gap:10px"><b class="ell">اطلع من ${tp.from ? esc(L.label(tp.from)) : 'البيت'}</b><b class="num">${clock(A[0].s - tp.go)}</b></div>` : '') + (A.length === 1 ? `<div class="card ask" style="padding:12px 16px"><b style="font-size:17px;margin-bottom:9px">وبعده؟</b><div class="cx"><button data-u="home" class="${A[0].back === 0 ? '' : 'on'}">أرجع البيت</button><button data-u="away" class="${A[0].back === 0 ? 'on' : ''}">أروح مكان ثاني</button></div></div>` : '') : '' : wk ? `<div class="card r sb" style="padding:12px 16px;font-size:17px"><b>${esc(L.cat(c).n)} هالأسبوع</b><b class="num">${about(wk)}</b></div>` : ''),
+    extra: (subs ? `<div class="card ask" style="padding:12px 16px"><b style="font-size:17px;margin-bottom:9px">أي مادة؟</b><div class="cx">${S.subs.map(s => `<button data-u="${s.id}">${esc(s.n)}</button>`).join('')}</div></div>` : '') + (A[0].s > now() ? r ? (tp?.go ? `<div class="card r sb" style="padding:12px 16px;font-size:17px;gap:10px"><b class="ell">اطلع من ${tp.from ? esc(L.label(tp.from)) : 'البيت'}</b><b class="num">${clock(A[0].s - tp.go)}</b></div>` : '') + (A.length === 1 ? `<div class="card ask" style="padding:12px 16px"><b style="font-size:17px;margin-bottom:9px">وبعده؟</b><div class="cx"><button data-u="home" class="${A[0].back === 0 ? '' : 'on'}">أرجع البيت</button><button data-u="away" class="${A[0].back === 0 ? 'on' : ''}">أروح مكان ثاني</button></div></div>` : '') : '' : wk && c !== 'pray' ? `<div class="card r sb" style="padding:12px 16px;font-size:17px"><b>${esc(L.cat(c).n)} هالأسبوع</b><b class="num">${about(wk)}</b></div>` : ''),
     b1: b => { const e = getE(A[0].id); if (!e) return; L.change(e, /^(home|away)$/.test(b.dataset.u) ? {back: b.dataset.u === 'home' ? 1 : 0} : {sub: b.dataset.u}); for (const x of b.parentElement.children) x.classList.toggle('on', x === b); }});
 }
 const The = n => /^ال|^زوج|^موعد|^امتحان|^محاضرة/.test(n) || / /.test(n) ? n : 'ال' + n;
@@ -182,6 +183,25 @@ async function alarm(t, n, T, m) {
   if (S.timer && (!c || c === S.timer.c)) { const u = snap(); S.timer.end = now() + m; save(); return done({ic: S.timer.c, t: `أنبهك الساعة ${clock(S.timer.end)}`, s: `${L.label(S.timer)}، صارلك ${spanN(now() - S.timer.s)}`, undo: u}); }
   return begin({cat: c || await secAsk('مؤقت حق شنو؟'), s: now()}, n, m);
 }
+
+/* ---------- الصلاة بالاسم: «بصلي العصر الحين»، «توني صليت العشاء» ----------
+   العصر والعشاء هني اسم الصلاة مو وقت اليوم. كل وحدة بروحها 15، والثنتين مع بعض 20 */
+const PRAYV = /(^| )(?:و|ب)?(?:بصلي|اصلي|نصلي|بنصلي|صليت|صلينا|مصلي|صلاه|الصلاه)(?= |$)/, NOPRAY = /(^| )(?:ما|بعد|عقب|قبل|لين|من|بعد ما|عقب ما|قبل لا) (?:ا?صلاه|بصلي|اصلي|صليت|صلينا)(?= |$)|(^| )(?:ذكرني|ذكريني|نبهني|نبهيني|كم|متي|شكثر)(?= |$)/;
+const PN = {subh: '(?:ال)?(?:صبح|فجر)', dhuhr: '(?:ال)?ظهر', asr: '(?:ال)?عصر', maghrib: '(?:ال)?مغرب', isha: '(?:ال)?عشا(?:ء)?', dhuhrayn: '(?:ال)?ظهرين', ishaayn: '(?:ال)?عشا(?:ئ|ء|ي)?ين'}, PT_ = {subh: 'الصبح', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء', dhuhrayn: 'الظهرين', ishaayn: 'العشائين'}, PI = {subh: 0, dhuhr: 1, asr: 1, dhuhrayn: 1, maghrib: 2, isha: 2, ishaayn: 2};
+/* الاسم لازم ورا «صلي» على طول، عشان «بصلي الساعة 3 العصر» يتم وقت */
+function whichPray(n) { const m = /(?:صلي|صليت|صلينا|صلاه) (?:الحين |هالحين |صلاه |فرض )*(.+)$/.exec(n)?.[1]; if (!m) return null; const at = k => new RegExp('^' + PN[k] + '(?= |$)').test(m), two = (a, b) => new RegExp(`^${PN[a]} (?:و ?)${PN[b]}(?= |$)`).test(m); return two('dhuhr', 'asr') ? 'dhuhrayn' : two('maghrib', 'isha') ? 'ishaayn' : Object.keys(PN).find(at) || null; }
+async function prayed(t, n) {
+  const w = whichPray(n), i = PI[w], len0 = /ين$/.test(PT_[w]) ? 20 : 15, rest = n.replace(new RegExp(`(^| )و?(?:${Object.values(PN).join('|')})(?= |$)`, 'g'), ' ').replace(/(^| )(?:و?ال)?فضيله(?= |$)/g, ' ').replace(/\s+/g, ' ').trim();
+  const T = TimeLog.parse(rest, new Date(), own()), past = has(n, 'صليت|صلينا|مصلي'), t0 = now(), d = today() + (T.day || 0), nowSaid = has(n, 'الحين|هالحين|توني|توه|قاعد|بادي|رايح|خلصت');
+  let len = T.min || len0; const p = P.points(d)[i], f = P.fadila(d).find(x => x.i === i), good = (w === 'asr' || w === 'isha') && f ? f.s : p?.s ?? null; let s;
+  if (T.from !== null && T.from !== undefined && T.clock) { let m = T.from; if (i && m < 720) m += 720; if (!i && m >= 720) m -= 720; s = d * DAY + m; }
+  else if (past) { const near_ = d === today() && (nowSaid || T.min || good === null || t0 - good < 75 && t0 >= (p?.s ?? 0)); if (near_) s = t0 - len; else { const v = await pick('متى صليت؟', [...(d === today() ? [[-1, 'توني خلصت']] : []), ...(good !== null && good + len <= t0 ? [[good, f && good === f.s ? 'وقت الفضيلة' : 'على وقتها', clock(good)]] : []), [-2, 'أحدد الساعة']]); s = v === -1 ? t0 - len : v === -2 ? d * DAY + await hourAsk('متى صليت؟') : v; } }
+  else if (d === today() && (nowSaid || good === null || p && t0 >= p.s && !(has(n, 'فضيله|الفضيله') && f && f.s > t0))) s = t0; else s = good ?? d * DAY + await hourAsk('الساعة كم؟');
+  if (past && s + len > t0) { if (t0 - s >= 5) len = t0 - s; else s = t0 - len; }
+  const u0 = S.timer; if (u0 && s + len > t0 && s <= t0 && !past) { const u = snap(), v = await pick(`المؤقت شغال على ${L.label(u0)} من ${clock(u0.s)}`, [[1, 'وقّفه وأصلي'], [0, 'خله شغال']]); if (v) { stopAt(t0); kept = u; } }
+  await keep([{s, e: s + len, c: 'pray', n: 'صلاة ' + PT_[w], pw: w, k: s + len <= t0 ? 'l' : 'p'}], '', n);
+}
+let kept = null;
 
 /* ---------- يتكرر ---------- */
 const WDS = {احد: 0, اثنين: 1, ثلاثا: 2, ثلاثاء: 2, اربعا: 3, اربعاء: 3, خميس: 4, جمعه: 5, سبت: 6}, WRE = '(?:و|ال|وال|و ?يوم ?ال?|يوم ?ال?)?(?:احد|اثنين|ثلاثاء|ثلاثا|اربعاء|اربعا|خميس|جمعه|سبت)', EVERY = new RegExp(`(^| )كل (?:اسبوع )?((?:${WRE})(?: (?:${WRE}))*)(?= |$)`);
