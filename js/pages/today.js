@@ -1,5 +1,5 @@
 /* صفحة اليوم: خط اليوم من فوق لتحت، والخط الأحمر هو الحين. ومعاها المؤقت، ويومي كله، وعبّي المجهول */
-import {$, $$, esc, now, today, dayOf, DAY, clock, clockP, span, spanN, spanS, kd, iso, fromIso, near, dayText, dm, ym, MON, hhmm, toMin, cnt, times, clamp, mins, union, minus, latin} from '../util.js';
+import {$, $$, esc, now, today, dayOf, DAY, clock, clockP, span, spanN, spanS, kd, iso, fromIso, near, dayText, dm, ym, MON, hhmm, toMin, cnt, times, clamp, mins, union, minus, latin, hm} from '../util.js';
 import {S, save, snap, log, addE} from '../store.js';
 import * as L from '../line.js'; import * as P from '../pray.js'; import * as M from '../money.js'; import * as G from '../goals.js'; import * as N from '../alerts.js';
 import {I, badge, row, bar, hdr, hint, icon, col, sheet, toast, go, refresh, popLayer, opt, top, inner, stars} from '../ui.js';
@@ -17,7 +17,6 @@ const tiles = () => {
 };
 
 /* ---------- بطاقة الحين ---------- */
-const hm = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 /* وقت المؤقت المحدد: كم باقي، أو من متى خلص */
 export const leftOf = t => t.end - now();
 /* الدراسة بفترات: الثواني من الساعة نفسها، لأن المؤقت يبدي على دقيقة */

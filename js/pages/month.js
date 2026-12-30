@@ -1,7 +1,7 @@
 /* الشهر كامل: كل يوم ونقاط أقسامه، والامتحانات، واليوم اللي تختاره تحته */
 import {$, esc, now, today, DAY, dow, iso, fromIso, ym, monStart, monNext, MON, D7, clock, clockAP, dayText, near, span} from '../util.js';
 import {S} from '../store.js'; import * as L from '../line.js'; import * as X from '../exams.js';
-import {I, badge, col, inner, stars, refresh} from '../ui.js'; import {hijri, HM} from '../hijri.js'; import {info} from './today.js';
+import {I, badge, col, inner, stars, refresh, pair} from '../ui.js'; import {hijri, HM} from '../hijri.js'; import {info} from './today.js';
 
 /* الأسبوع ولا الشهر: نفس المفتاح بالصفحتين */
 export const seg = m => `<div class="card seg"><button class="${m ? '' : 'on'}" data-go="#/week">الأسبوع</button><button class="${m ? 'on' : ''}" data-go="#/month">الشهر</button></div>`;
@@ -20,6 +20,6 @@ export function render(el, arg) {
   const O = L.offOn(sel), L_ = [...(O ? [ln('day', O.n, 'عطلة، ما فيه محاضرات', '', 'data-go="#/subs"')] : []), ...E.map(x => ln('exam', 'امتحان ' + x.n, '', '', `data-go="#/exam/${x.id}"`)), ...H.map(x => ln('hw', x.n, x.done ? 'خلصته' : 'التسليم', '', 'data-go="#/subs"')), ...A.map(e => ln(e.c, L.label(e), e.k === 'x' ? '' : info(e), clockAP(e.s), e.k === 'x' ? `data-go="#/exam/${e.ex}"` : `data-item="${esc(e.id)}" data-day="${sel}"`))];
   el.innerHTML = `${inner(stars())}<div class="pg"><div class="r sb" style="padding:max(26px,calc(var(--sat) + 8px)) 6px 0"><div><b style="font-size:27px;line-height:1.25;display:block">${MON[+k.slice(5) - 1]} <span class="num">${k.slice(0, 4)}</span></b><div class="sub" style="font-size:16px">${hj}</div></div><div class="r"><button data-go="#/month/${monNext(k, -1)}" aria-label="الشهر اللي قبله" style="padding:9px 6px">${I('back', 24, 'currentColor', 2.6)}</button><button data-go="#/month/${monNext(k)}" aria-label="الشهر اللي بعده" style="padding:9px 6px">${I('left', 24, 'currentColor', 2.6)}</button></div></div>${seg(1)}
   <div class="card mth"><div class="wd7">${D7.map(d => `<span>${d}</span>`).join('')}</div><div class="dys">${'<span></span>'.repeat(off)}${Array.from({length: n}, (_, i) => cell(i)).join('')}</div></div>
-  <div class="card" style="padding:4px 15px"><div class="r sb" style="min-height:46px"><b style="font-size:17px">${dayText(sel)}</b><button data-go="#/day/${iso(sel)}" style="color:var(--acc);font-weight:700;min-height:44px">افتح اليوم</button></div>${L_.length ? L_.join('') : `<div class="sub" style="padding:2px 0 12px">ما في شي مكتوب</div>`}</div><button class="alt card" data-act="add" data-day="${sel}">ضيف موعد</button></div>`;
+  <div class="card" style="padding:4px 15px"><div class="r sb" style="min-height:46px"><b style="font-size:17px">${dayText(sel)}</b><button data-go="#/day/${iso(sel)}" style="color:var(--acc);font-weight:700;min-height:44px">افتح اليوم</button></div>${L_.length ? L_.join('') : `<div class="sub" style="padding:2px 0 12px">ما في شي مكتوب</div>`}</div><button class="alt card" data-act="add" data-day="${sel}">ضيف موعد</button>${pair([['months', 'cal', 'شهر بشهر', 'آخر 6 شهور'], ['year', 'star', 'ملخص السنة', iso(t).slice(0, 4)]])}</div>`;
   el.onclick = e => { const d = e.target.closest('[data-d]'); if (d) { sel = +d.dataset.d; refresh(); } };
 }

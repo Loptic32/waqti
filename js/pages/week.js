@@ -1,8 +1,8 @@
 /* الأسبوع: وين راحت الـ168 ساعة. كل شكل له رسمته: عماير، كواكب، كتب */
-import {$, esc, now, today, DAY, weekOf, dm, iso, fromIso, hrs, kd, spanS, spanN, D7, clamp, times, hoursT, cnt, about} from '../util.js';
+import {$, esc, now, today, DAY, weekOf, dm, iso, fromIso, hrs, kd, spanS, spanN, D7, clamp, times, hoursT, cnt, about, hm} from '../util.js';
 import {S, save, log} from '../store.js';
 import * as L from '../line.js'; import * as M from '../money.js';
-import {I, badge, bar, col, inner, icon, solid, tone, tile} from '../ui.js'; import {C, PL, PLX} from '../data.js'; import {seg} from './month.js';
+import {I, badge, bar, col, inner, icon, solid, tone, tile, pair} from '../ui.js'; import {sleepAvg, firstNow} from './habits.js'; import {C, PL, PLX} from '../data.js'; import {seg} from './month.js';
 
 const N = id => L.cat(id).n;
 export function calc(w0) {
@@ -51,5 +51,6 @@ function books(W) {
 export function render(el, arg) {
   const w0 = arg ? weekOf(fromIso(arg)) : weekOf(today()), W = calc(w0); if (S.seen.week !== iso(weekOf(today()))) { S.seen.week = iso(weekOf(today())); save(); }
   const none = `<div class="card" style="padding:18px 16px;text-align:center"><b style="font-size:18px">ما في شي مكتوب بهالأسبوع</b><div class="sub">قول: درست من خمس لين سبع</div></div>`;
-  el.innerHTML = S.look === 'b' ? `${space(W, el.clientWidth)}${W.rank.length ? '' : none}${wtiles(W)}${rankCard(W, 9, 34)}</div>` : `${S.look === 'a' ? towers(W) : books(W)}${W.rank.length ? rankCard(W, S.look === 'a' ? 6 : 7, 34) : none}${wtiles(W)}${W.rank.length ? story(W) : ''}${W.rank.length > (S.look === 'a' ? 6 : 7) ? `<div class="card" style="padding:7px 15px">${W.rank.slice(S.look === 'a' ? 6 : 7).map((k, i) => `<div class="r" style="gap:11px;padding:5px 0;${i ? 'border-top:1px solid var(--line)' : ''}">${badge(k, 32)}<span class="t fx">${esc(N(k))}</span><b class="num">${hrs(W.s.by[k])} س</b></div>`).join('')}</div>` : ''}</div>`;
+  const sl = L.sec('sleep') && sleepAvg(), [f, of] = firstNow(), more = arg ? '' : pair([...(L.sec('sleep') ? [['sleep', 'sleep', 'نومك', sl ? hm(sl) + ' بالليلة' : 'آخر 7 أيام']] : []), ...(of ? [['first', 'pray', 'أول الوقت', `${f} من ${of}`]] : [])]);
+  el.innerHTML = S.look === 'b' ? `${space(W, el.clientWidth)}${W.rank.length ? '' : none}${wtiles(W)}${more}${rankCard(W, 9, 34)}</div>` : `${S.look === 'a' ? towers(W) : books(W)}${W.rank.length ? rankCard(W, S.look === 'a' ? 6 : 7, 34) : none}${wtiles(W)}${more}${W.rank.length ? story(W) : ''}${W.rank.length > (S.look === 'a' ? 6 : 7) ? `<div class="card" style="padding:7px 15px">${W.rank.slice(S.look === 'a' ? 6 : 7).map((k, i) => `<div class="r" style="gap:11px;padding:5px 0;${i ? 'border-top:1px solid var(--line)' : ''}">${badge(k, 32)}<span class="t fx">${esc(N(k))}</span><b class="num">${hrs(W.s.by[k])} س</b></div>`).join('')}</div>` : ''}</div>`;
 }

@@ -34,6 +34,7 @@ export const clock = m => { const x = ((m % DAY) + DAY) % DAY, h = Math.floor(x 
 export const part = m => { const h = Math.floor((((m % DAY) + DAY) % DAY) / 60); return h < 4 ? 'بالليل' : h < 12 ? 'الصبح' : h < 15 ? 'الظهر' : h < 18 ? 'العصر' : 'بالليل'; };
 export const clockP = m => clock(m) + ' ' + part(m);
 export const clockAP = m => clock(m) + (((m % DAY) + DAY) % DAY < 720 ? ' ص' : ' م');
+export const hm = m => Math.floor(m / 60) + ':' + pad(m % 60);
 export const hhmm = m => { const x = ((m % DAY) + DAY) % DAY; return pad(Math.floor(x / 60)) + ':' + pad(x % 60); };
 export const toMin = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ''); return m ? +m[1] * 60 + +m[2] : null; };
 

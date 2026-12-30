@@ -1,5 +1,5 @@
 /* القوايم (الجمعية وغيرها)، والبحث بكل شي مكتوب */
-import {$, esc, now, today, DAY, dayOf, iso, fromIso, ym, monStart, clock, near, dayText, times, days, span, uid, kdS, norm, union, total} from '../util.js';
+import {$, esc, now, today, DAY, dayOf, iso, fromIso, ym, monStart, clock, near, dayText, times, days, span, uid, kdS, norm, union, total, hm} from '../util.js';
 import {S, save, snap, log} from '../store.js'; import * as L from '../line.js'; import * as M from '../money.js'; import * as X from '../exams.js';
 import {I, badge, hint, sheet, toast, refresh, popLayer, top, inner, stars, chipList} from '../ui.js';
 
@@ -65,7 +65,6 @@ export function find(q, k = 'all') {
   o.sort((a, b) => b.t - a.t); const m = monStart(ym(today())) * DAY, H = done.filter(e => e.s >= m && e.s <= n), last = done.filter(e => e.s <= n).sort((a, b) => b.s - a.s)[0];
   return {o, sum: last && (k === 'all' || k === 'time') ? {k: H.length, m: total(union(H.map(e => [e.s, Math.min(e.e, n)]))), last: dayOf(last.s)} : null};
 }
-const hm = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
 function results() {
   const r = find(fq, fk); if (!r) return `<div class="card" style="padding:15px 16px"><b style="font-size:18px">اكتب كلمة</b><div class="sub" style="line-height:1.5">مثلاً: النادي، ديوانية، فيزياء، قهوة</div></div>`; const g = r.sum && today() - r.sum.last;
   return `${r.sum ? `<div class="card r sb" style="padding:13px 16px;gap:10px"><div class="fx"><b style="font-size:19px">${r.sum.k ? times(r.sum.k) + ' هالشهر' : 'ولا مرة هالشهر'}</b><div class="sub" style="font-size:16px">آخر مرة: ${near(r.sum.last)}${g > 1 ? '، قبل ' + days(g) : ''}</div></div>${r.sum.m ? `<div style="text-align:left"><b class="num" style="font-size:26px;color:var(--acc)">${hm(r.sum.m)}</b><div class="sub" style="font-size:14px">ساعة</div></div>` : ''}</div>` : ''}${r.o.length ? `<div class="card" style="padding:5px 16px">${r.o.slice(0, MAX).map((x, i) => `<${x.at ? 'button' : 'div'} class="line" ${x.at || ''} style="${i ? '' : 'border-top:0'}">${badge(x.ic, 42)}<span class="fx"><b class="ell" style="display:block;font-size:17.5px">${esc(x.n)}</b><span class="sub num" style="font-size:15px">${esc(x.s)}</span></span><b class="num" style="font-size:16px;white-space:nowrap">${x.v}</b></${x.at ? 'button' : 'div'}>`).join('')}</div>${r.o.length > MAX ? `<div class="sub" style="text-align:center">هذي آخر ${MAX}، وباقي ${r.o.length - MAX}. اكتب كلمة زيادة عشان تلقاه</div>` : ''}` : `<div class="card" style="padding:15px 16px"><b style="font-size:18px">ما لقيت شي</b><div class="sub">جرب كلمة ثانية</div></div>`}`;

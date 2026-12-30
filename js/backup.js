@@ -4,9 +4,12 @@ import {S, save, dump, check, restore, settled} from './store.js'; import {isIOS
 import {sheet, toast, popLayer} from './ui.js'; import {backupDone} from './pages/today.js'; import {$} from './util.js';
 export async function download() {
   await settled(); const name = 'waqti-' + iso(today()) + '.json', was = S.bk; S.bk = iso(today()); const f = new File([JSON.stringify(dump())], name, {type: 'application/json'}); S.bk = was;
-  const ok = () => { S.bk = iso(today()); save(); backupDone(); };
-  if (isIOS) try { if (navigator.canShare?.({files: [f]})) { await navigator.share({files: [f]}); ok(); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); ok(); return true;
+  if (!await give(f)) return false; S.bk = iso(today()); save(); backupDone(); return true;
+}
+/* ملف للتلفون: الآيفون ورقة المشاركة، والباجي تنزيل عادي. false: سكرها */
+export async function give(f) {
+  if (isIOS) try { if (navigator.canShare?.({files: [f]})) { await navigator.share({files: [f]}); return true; } } catch (e) { if (e.name === 'AbortError') return false; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2e4); return true;
 }
 export function choose() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json,text/plain'; i.onchange = async () => { const f = i.files[0]; if (f) preview(await f.text().catch(() => '')); }; i.click(); }
 export function preview(txt) {

@@ -72,6 +72,8 @@ export const hint = x => `<button class="hint" data-mic style="width:100%">${mic
 export const top = (a, b = '', back) => `<div class="top r" style="gap:8px">${back ? `<button data-back aria-label="رجوع" style="width:40px;height:44px;display:grid;place-items:center;margin-inline-start:-12px;flex:none">${I('back', 26, 'currentColor', 2.6)}</button>` : ''}<div class="fx"><b>${esc(a)}</b>${b ? `<div class="sub">${esc(b)}</div>` : ''}</div></div>`;
 export const tog = (on, x) => `<button ${x} class="${on ? 'on' : ''}" role="switch" aria-checked="${!!on}" style="padding:8px 0;flex:none"><span class="tog"><i></i></span></button>`;
 export const inner = (x = '') => `<div class="inner" style="position:fixed;inset:0;max-width:480px;margin:0 auto">${x}</div>`;
+/* مربعين جنب بعض يودون لصفحات: [الصفحة، الأيقونة، الاسم، السطر]. والفردي ياخذ السطر كله */
+export const pair = Z => `<div class="g2">${Z.map((z, i) => `<button class="card r" data-go="#/${z[0]}" style="padding:12px 14px;gap:11px${Z.length % 2 && i === Z.length - 1 ? ';grid-column:1/-1' : ''}">${badge(z[1], 38)}<span class="fx"><b style="font-size:17px;display:block">${z[2]}</b><span class="sub num" style="font-size:15px">${z[3]}</span></span></button>`).join('')}</div>`;
 export const chipList = (list, on, attr) => `<div class="cx">${list.map(([v, n]) => `<button type="button" class="${v === on ? 'on' : ''}" ${attr}="${esc(v)}">${esc(n)}</button>`).join('')}</div>`;
 export const stars = () => S.look === 'b' ? `<i style="background:linear-gradient(rgba(7,7,15,.35),rgba(7,7,15,.6)),url(art/b-sky.webp) 50% 100%/210%"></i>` : '';
 

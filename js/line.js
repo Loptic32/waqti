@@ -67,10 +67,11 @@ const LONG = {sleep: 660, study: 240, work: 600, uni: 420}; export const timerMa
 /* وقت تقريبي لكل صلاة على وقتها: الصبح 15، والظهرين والعشائين 20، وتتغير من صفحة المواقيت. وإذا كان مشغول، أول ما يفضى قبل لا يطلع وقتها. وإذا كاتب صلاته بنفسه ما نحط شي.
    pw: أي صلاة كتب. إذا كتب العصر بروحها (الفضيلة)، يتم للظهر بروحها قبلها. ونفس الشي العشاء */
 const FIRST = [null, 'صلاة الظهر', 'صلاة المغرب'], LATE = [null, 'asr', 'isha'];
+export const prayEnd = (d, i) => { const T = P.at(d); return d * DAY + ([T.sunrise, T.sunset, P.midnight(d)][i] ?? [T.subh + 60, T.maghrib, T.maghrib + 300][i]); };
 function prays(W, a, b) {
   const o = [], from = S.from || S.since * DAY; let busy;
   for (let d = dayOf(a); d <= dayOf(b - 1); d++) P.points(d).forEach((p, i) => {
-    const T = P.at(d); let z = d * DAY + ([T.sunrise, T.sunset, P.midnight(d)][i] ?? [T.subh + 60, T.maghrib, T.maghrib + 300][i]); if (p.s < from) return;
+    let z = prayEnd(d, i); if (p.s < from) return;
     const mine = W.filter(e => e.c === 'pray' && e.s < z && e.e > p.s - 10), one = mine.length && mine.every(e => LATE[i] && e.pw === LATE[i]); if (mine.length && !one) return; const len = S.set.pl[one ? 3 : i], n = one ? FIRST[i] : p.n; if (one) z = Math.min(...mine.map(e => e.s));
     busy ||= union(W.map(e => [e.s, e.e]).concat(S.exams.map(examEv).filter(Boolean).map(v => [v.s, v.s + 120])));
     const q = minus([p.s, z], busy).find(([s, e]) => e - s >= (s === p.s ? 10 : len)); if (q) o.push({id: 'pa:' + d + ':' + i, s: q[0], e: Math.min(q[1], q[0] + len), c: 'pray', n: (q[0] === p.s ? '' : 'وقت ') + n, pn: n, k: 'pa', of: p.id});

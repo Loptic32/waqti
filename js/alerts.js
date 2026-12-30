@@ -1,7 +1,7 @@
 /* التنبيهات: نحسب مواعيد الأيام الجاية هني، ونقفل الاسم بمفتاح ما يطلع من الجهاز، ونرسل الوقت والمقفول بس */
 import {now, today, dayOf, DAY, epoch, iso, clock, fromIso, span, spanN, cnt, uid, clockP} from './util.js';
 import {S, save, kvGet, kvSet, onChange} from './store.js'; import {PUSH_URL, isIOS, installed} from './config.js';
-import * as L from './line.js'; import * as P from './pray.js'; import * as X from './exams.js';
+import * as L from './line.js'; import * as P from './pray.js'; import * as X from './exams.js'; import * as H from './habits.js';
 
 /* كل اللي جاي خلال ١٤ يوم: {t وقت حقيقي، b العنوان، x السطر، u الصفحة، g اسم ما يتكرر، a الأزرار (الآيفون ما يبينها)} */
 export function plan(n = now(), daysN = 14) {
@@ -13,11 +13,13 @@ export function plan(n = now(), daysN = 14) {
   for (let d = t; d < t + daysN; d++) {
     if (q.pray) for (const p of P.points(d).concat(P.fadila(d))) put(p.s - q.prayB, p.n, `${q.prayB ? 'بعد ' + span(q.prayB) : 'حان وقتها'}، ${clock(p.s)}`, '#/', p.id, [['pray', 'صليت'], later]);
     if (q.plan) for (const e of L.between(d * DAY, (d + 1) * DAY, true)) if ((e.k === 'p' || e.k === 'w') && dayOf(e.s) === d) { const r = R.get(e.id)?.go || 0; put(e.s - r - (r ? q.lead : q.before), L.label(e), r ? `اطلع ${q.lead > 5 ? 'بعد ' + span(q.lead) : 'الحين'}، الطريق ${span(r)}. موعدك ${clock(e.s)}` : `${q.before ? 'بعد ' + span(q.before) + '، ' : ''}الساعة ${clock(e.s)}`, '#/day/' + iso(d), 'e' + e.id, r ? [['go', 'طلعت'], later] : [later]); }
+    if (q.bed) { const z = H.bed(d); if (z && !z.late) put(z.at, 'قرب وقت النوم', `نام ${clock(z.sleep)} عشان تنام ${span(q.bedH)}. أول شيك ${L.label(z.f)} ${clock(z.f.s)}`, '#/bed', 'bed' + d, [later]); }
     if (q.night) put(d * DAY + q.nightAt, 'عبّي الوقت المجهول', 'دقيقة وحدة، وتعرف وين راح يومك', '#/fill', 'n' + d);
     if (q.morn) { const A = L.dayList(d).filter(e => !L.auto(e) && e.s > d * DAY + q.mornAt - 30), h = S.hw.filter(z => !z.done && z.due === iso(d)).length; if (A.length || h) put(d * DAY + q.mornAt, 'صباح الخير', [A.length ? `${cnt(A.length, 'موعد واحد', 'موعدين', 'مواعيد', 'موعد')}، أولها ${L.label(A[0])} ${clock(A[0].s)}` : '', h ? cnt(h, 'واجب واحد', 'واجبين', 'واجبات', 'واجب') : ''].filter(Boolean).join('، '), '#/day', 'm' + d); }
   }
   if (S.timer?.end) put(S.timer.end, `خلص وقت ${L.label(S.timer)}`, `صارلك ${spanN(S.timer.end - S.timer.s)}. خلصت ولا تكمل؟`, '#/', 'tend', [['stop', 'خلصت'], ['more', 'زيد ' + span(q.more)]]);
   if (S.timer?.pom) { const {w, r, k, o: o0 = 0} = S.timer.pom; for (let i = 0; i < k - 1; i++) { const a = S.timer.s - o0 + i * (w + r) + w; put(a, `راحة ${span(r)}`, `خلصت الفترة ${i + 1} من ${k}`, '#/', 'pom' + i); put(a + r, `الفترة ${i + 2} من ${k}`, `خلصت الراحة، ارجع لـ${L.label(S.timer)}`, '#/', 'por' + i); } }
+  for (const l of H.limits()) { const m = H.limAt(l, n), nm = L.cat(l.c).n, x = `حدك ${span(l.t)} ${l.w ? 'بالأسبوع' : 'باليوم'}`; if (m) { if (q.limB) put(m - q.limB, `باقي ${span(q.limB)} من حد ${nm}`, x, '#/lim', 'lb' + l.c + l.w); put(m, `وصلت حد ${nm}`, x, '#/lim', 'le' + l.c + l.w); } }
   if (S.timer && q.timer) { const lim = L.timerMax(S.timer.c); put(S.timer.s + lim, `للحين ${L.label(S.timer)}؟`, 'المؤقت شغال من ' + spanN(lim), '#/', 'timer'); }
   return o.sort((a, b) => a.t - b.t).slice(0, 200);
 }
