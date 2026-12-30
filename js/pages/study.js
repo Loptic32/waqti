@@ -9,7 +9,7 @@ const risky = s => !!s.lim && !!s.abs.length && s.lim - s.abs.length <= 1;
 /* محاضرات آخر أسبوعين، الأحدث أول */
 export const lectures = (id, a = (today() - 14) * DAY, b = now() + 1) => L.between(a, b, true).filter(e => /^w:/.test(e.id) && L.sub(e.sub) && (!id || e.sub === id)).reverse();
 /* المحاضرة اللي غابها تنشال من يومه، لأنها ما صارت. يرجع null إذا مكتوبة من قبل */
-export function absent(s, d, x) { const a = x ? x.s - d * DAY : null, k = iso(d); if (s.abs.some(q => q.d === k && q.a === a)) return null; const u = snap(); if (x) L.drop(x); L.sub(s.id).abs.push({d: k, a, ...(x ? {w: x.id} : {})}); save(); return u; }
+export function absent(s, d, x) { const a = x ? x.s - d * DAY : null, k = iso(d); if (s.abs.some(q => q.d === k && (a === null || q.a === a))) return null; const u = snap(); if (x) L.drop(x); L.sub(s.id).abs.push({d: k, a, ...(x ? {w: x.id} : {})}); save(); return u; }
 function limit(s) { numSheet(`كم غياب مسموح بـ${s.n}؟`, v => { s.lim = v; save(); popLayer(); }, {k: 0, lo: 1, hi: 60}); }
 function missSheet() {
   const A = lectures().filter(x => !L.sub(x.sub).abs.some(q => q.w === x.id)).slice(0, 8), ok = (s, d, x) => { const u = absent(s, d, x); popLayer(); toast(u ? `غياب ${s.n}، ${missText(L.sub(s.id))}` : 'مكتوبة من قبل', u ? 'تراجع' : '', u); };

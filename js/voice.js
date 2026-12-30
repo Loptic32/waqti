@@ -49,7 +49,7 @@ export async function submit(raw) {
 const WORK = '(ا|ن|بن?|م)?شتغل(?:ت|نا|ين|ه)?|شغال(?:ه|ين)?', APP = '(?:(?:ال)?(?:برنامج|برامج|برنامجي|برامجي|تطبيق|تطبيقي)(?: (?:ال)?(?:وقتي|مصاريفي?|نور|داما))?|(?:ال)?(?:وقتي|مصاريفي?|نور|داما))', CLD = '(?:ال)?(?:كلاود|كلود|كلاودي|claude|cloud)';
 function claude(n) {
   const w = new RegExp(`(^| )(?:${WORK})(?= |$)`), a = new RegExp(`(^| )(?:(?:علي|ع|في|ب) )?(?:ب|ع|ل)?(${APP})(?= |$)`), c = new RegExp(`(^| )(?:(?:مع|علي|ع|في|ب) )?${CLD}(?= |$)`), on = w.test(n); if (!(on && (a.test(n) || c.test(n)) || new RegExp(`(^| )مع ${CLD}(?= |$)`).test(n))) return null;
-  const nm = on && a.exec(n)?.[2].replace(/^(?:ال)?(?:برنامج|برامج|برنامجي|برامجي|تطبيق|تطبيقي)$/, ''), v = w.exec(n)?.[0].trim() || '', k = `مع كلاود${nm ? ' ' + nm : ''}`; let s = S.secs.find(x => new RegExp(`^${CLD}$`).test(norm(x.n)) || x.id === 'claude'); if (!s) S.secs.push(s = fromPre(PRE.find(p => p.id === 'claude'))); s.w ||= []; if (!s.w.includes('كلاود')) s.w.push('كلاود'); save();
+  const nm = on && a.exec(n)?.[2].replace(/^(?:ال)?(?:برنامج|برامج|برنامجي|برامجي|تطبيق|تطبيقي)(?: |$)/, ''), v = w.exec(n)?.[0].trim() || '', k = `مع كلاود${nm ? ' ' + nm : ''}`; let s = S.secs.find(x => new RegExp(`^${CLD}$`).test(norm(x.n)) || x.id === 'claude'); if (!s) S.secs.push(s = fromPre(PRE.find(p => p.id === 'claude'))); s.w ||= []; if (!s.w.includes('كلاود')) s.w.push('كلاود'); save();
   const r = (on ? n.replace(a, ' ') : n).replace(c, ' '); return (on ? r.replace(w, ` ${/ت$|نا$/.test(v) ? 'قعدت' : /^ب/.test(v) || has(n, 'ابي|ابغي|راح|لازم') ? 'بقعد' : 'قاعد'} ${k} `) : r + ' ' + k).replace(/\s+/g, ' ').replace(/قاعد[ه]? قاعد/, 'قاعد').trim();
 }
 const has = (t, r) => new RegExp('(^| )و?(?:' + r + ')(?= |$)').test(t);
