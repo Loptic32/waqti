@@ -167,7 +167,7 @@ const more = (r, c, sub = '') => { const s = sub && L.sub(sub)?.n; return detail
 async function secOf(r, n, what, t) {
   let c = r.cat; if ((!c || c === 'study') && n) c = PRE.find(p => !L.sec(p.id) && (p.w || []).some(w => has(n, '(?:و|ب)?' + norm(w).replace(/^ال/, '(?:ال)?'))))?.id || c;
   if (c && !L.sec(c)) { const p = PRE.find(z => z.id === c && (!z.w || z.g !== 'pair' || z.w.some(w => has(n, norm(w)))) ) || PRE.find(z => z.id === c); if (p) { const v = await pick(`ما عندك قسم «${p.n}». وين أحسبه؟`, [['+', `أضيف «${p.n}»`], ['o', 'بقسم ثاني']]); if (v === '+') { S.secs.push(fromPre(p)); save(); } else c = null; } else c = null; if (!c) { c = await secAsk(what); if (t) learn(t, c); } }
-  else if (!c || r.ask.includes('أي قسم')) { c = await secAsk(what); if (t) learn(t, c); }
+  else if (!c || r.ask?.includes('أي قسم')) { c = await secAsk(what); if (t) learn(t, c); }
   return c;
 }
 /* يكمل الناقص: القسم، المدة، الوقت */
@@ -298,7 +298,7 @@ function holiday(raw, n) {
 }
 
 /* ---------- الواجبات ---------- */
-async function homework(t, n) { const r = Exam.create(norm(t).replace(/(^| )(ال)?(واجب|واجبات|بروجكت|تسليم)(?= |$)/, '$1امتحان'), new Date()), sub = await findSub(n), d = (r && await dayFix(r, t)) ?? await dayAsk('متى التسليم؟'), nm = 'واجب ' + (sub ? L.sub(sub).n : r?.subject ? pretty(r.subject, said) : ''), u = snap(), h = {id: uid(), n: nm.trim(), sub, due: iso(d), done: ''}; S.hw.push(h); save(); done({ic: 'hw', t: h.n, s: 'التسليم ' + near(d), undo: u, b2: ['موادي', () => go('#/subs')]}); }
+async function homework(t, n) { const r = Exam.create(norm(t).replace(/(^| )(ال)?(واجب|واجبات|بروجكت|تسليم)(?= |$)/, '$1امتحان'), new Date()), sub = await findSub(n), d = (r && await dayFix(r, t)) ?? await dayAsk('متى التسليم؟'), nm = 'واجب ' + (sub ? L.sub(sub).n : r?.subject ? pretty(r.subject, said) : ''), u = snap(), h = {id: uid(), n: nm.trim(), sub, due: iso(d), time: r?.time || null, done: '', at: []}; S.hw.push(h); save(); done({ic: 'hw', t: h.n, s: 'التسليم ' + X.hwWhen(h), undo: u, b2: ['التنبيهات', () => go(`#/hw/${h.id}/at`)]}); }
 async function hwDone(n) { const O = S.hw.filter(h => !h.done); if (!O.length) return false; const sub = subIn(n)[0]?.[0].id, C = sub ? O.filter(h => h.sub === sub) : O, id = C.length === 1 && (sub || O.length === 1) ? C[0].id : await pick('أي واجب خلصت؟', [...(C.length ? C : O).slice(0, 6).map(h => [h.id, h.n, h.due ? near(fromIso(h.due)) : '']), [0, 'ولا واحد منهم']]); if (!id) return false; const u = snap(), h = S.hw.find(x => x.id === id); h.done = iso(today()); save(); done({ic: 'hw', t: h.n, s: 'خلصته' + (h.due && h.due >= h.done ? '، قبل موعده' : ''), undo: u}); return true; }
 
 /* ---------- الامتحان ---------- */
@@ -325,12 +325,14 @@ async function chapters(t, n, T) {
 }
 /* كلام داخل صفحات الامتحان: التنبيهات والكمية */
 export async function examCtx(id, step, t, n) {
-  const x = X.find(id); if (!x) return false;
-  if (step === 'at' || has(n, '(?:ال)?(?:تنبيه|تنبيهات|تنبيهين|اشعار|اشعارات|اشعارين)|نبهني|ذكرني') && !has(n, EX)) { const r = Exam.alerts(t); if (step !== 'at' && r.count === null && !r.at.length) return false; if (r.count === null && !r.at.length) { toast('ما فهمت. اختارهم من هني'); go(`#/exam/${id}/at`); return true; } DRAFT[id] = {n: r.count ?? r.at.length, at: r.count === 0 ? [] : r.at}; if (r.ask.length) toast(r.ask[0] === 'متى' ? 'اختار متى' : 'العدد ما يطابق، كمّل الاختيار'); go(`#/exam/${id}/at`); return true; }
+  const x = X.find(id) || S.hw.find(h => h.id === id); if (!x) return false; const pg = `#/${X.find(id) ? 'exam' : 'hw'}/${id}/at`;
+  if (step === 'at' || has(n, '(?:ال)?(?:تنبيه|تنبيهات|تنبيهين|اشعار|اشعارات|اشعارين)|نبهني|ذكرني') && !has(n, EX)) { const r = Exam.alerts(t); if (step !== 'at' && r.count === null && !r.at.length) return false; if (r.count === null && !r.at.length) { toast('ما فهمت. اختارهم من هني'); go(pg); return true; } DRAFT[id] = {n: r.count ?? r.at.length, at: r.count === 0 ? [] : r.at}; if (r.ask.length) toast(r.ask[0] === 'متى' ? 'اختار متى' : 'العدد ما يطابق، كمّل الاختيار'); go(pg); return true; }
   if (step === 'n') { const r = Exam.amount(t), m = r.n ?? +(/\d+/.exec(n) || [0])[0]; if (!m) { toast('ما فهمت العدد. حطه من هني'); go(`#/exam/${id}/n`); return true; } DRAFT['n' + id] = {u: /صفح/.test(n) ? 'page' : /سكشن|سكاشن/.test(n) && !/شابتر/.test(n) ? 'sec' : 'ch', n: m, same: r.per ? 0 : null, secs: r.per ? Array(m).fill(r.per) : []}; go(`#/exam/${id}/n`); return true; }
   return false;
 }
-export async function alertsAny(t, n) { if (!has(n, '(?:ال)?(?:تنبيه|تنبيهات|تنبيهين|اشعار|اشعارات|اشعارين)|نبهني') || !X.upcoming().length) return false; const r = Exam.alerts(t); if (r.count === null && !r.at.length) return false; const x = await which(n, 'تنبيهات أي امتحان؟'); return x ? examCtx(x.id, 'at', t, n) : false; }
+export async function alertsAny(t, n) { if (!has(n, '(?:ال)?(?:تنبيه|تنبيهات|تنبيهين|اشعار|اشعارات|اشعارين)|نبهني')) return false; const r = Exam.alerts(t); if (r.count === null && !r.at.length) return false;
+  if (has(n, '(?:ال|ل|لل)?واجب(?:ات)?')) { if (has(n, 'عندي|علي') || !/تنبيه|اشعار|قبل/.test(n)) return false; const O = S.hw.filter(h => !h.done && h.due), sb = subIn(n)[0]?.[0].id, C = O.filter(h => h.sub === sb), W = C.length ? C : O; if (!W.length) return false; const h = W.length === 1 ? W[0].id : await pick('تنبيهات أي واجب؟', W.slice(0, 8).map(h => [h.id, h.n, X.hwWhen(h)])); return examCtx(h, 'at', t, n); }
+  if (!X.upcoming().length) return false; const x = await which(n, 'تنبيهات أي امتحان؟'); return x ? examCtx(x.id, 'at', t, n) : false; }
 
 /* ---------- الهدف ---------- */
 /* رقم من الكلام: نستعمل قارئ الأسعار المجرب نفسه */

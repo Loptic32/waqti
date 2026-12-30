@@ -12,6 +12,7 @@ export function migrate(s) {
   for (const k of ['words', 'skip', 'seen']) if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {};
   if (!'abc'.includes(o.look) || !o.look) o.look = 'a';
   for (const e of o.exams) { if (!Array.isArray(e.done)) e.done = []; if (!Array.isArray(e.at)) e.at = []; }
+  for (const h of o.hw) if (!Array.isArray(h.at)) h.at = [];
   for (const x of o.secs) if (!Array.isArray(x.w)) x.w = [];
   o.rep = o.rep.filter(r => r && r.id && Array.isArray(r.days) && r.days.length && Number.isFinite(r.a) && r.b > r.a);
   o.off = o.off.filter(x => x && x.id && /^\d{4}-\d\d-\d\d$/.test(x.a) && /^\d{4}-\d\d-\d\d$/.test(x.b) && x.b >= x.a);

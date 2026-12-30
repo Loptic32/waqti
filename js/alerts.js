@@ -7,6 +7,7 @@ import * as L from './line.js'; import * as P from './pray.js'; import * as X fr
 export function plan(n = now(), daysN = 14) {
   const o = [], q = S.set, put = (m, b, x, u, g) => { if (m > n && m < n + daysN * DAY) o.push({t: epoch(m), b, x, u, g}); }, t = dayOf(n);
   if (q.exam) for (const x of S.exams) if (x.date) for (const m of x.at) put(X.alertAt(x, m), 'امتحان ' + x.n, X.whenText(x), '#/exam/' + x.id, 'x' + x.id + m);
+  if (q.exam) for (const h of S.hw) if (h.due && !h.done) for (const m of h.at) put(X.alertAt(h, m), h.n, 'التسليم ' + X.whenText(h), '#/subs', 'h' + h.id + m);
   const R = q.plan ? L.tripsIn(t * DAY, (t + daysN) * DAY) : null;
   for (let d = t; d < t + daysN; d++) {
     if (q.pray) for (const p of P.points(d).concat(P.fadila(d))) put(p.s, p.n, 'حان وقتها، ' + clock(p.s), '#/', p.id);
