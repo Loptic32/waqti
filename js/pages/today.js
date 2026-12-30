@@ -38,7 +38,7 @@ const byTime = (x, y) => x.s - y.s || (x.k === 'pr') - (y.k === 'pr') || x.e - y
 const block = (e, d, n) => {
   const h = `<span class="h num">${clock(e.s)}</span>`, on = e.k !== 'pr' && e.s <= n && e.e > n;
   if (e.k === 'gap') return `<button class="it" data-gap="${e.s},${e.e}">${h}<span class="un"><span>${spanN(e.e - e.s)} مجهولة</span><span class="go">عبّيها</span></span></button>`;
-  if (e.k === 'pr') return `<button class="it" data-go="#/pray">${h}<span class="pp">${I('pray', 19, 'currentColor', 2.2)}${e.n}${e.len ? `، <span class="num">${e.len}</span> دقيقة` : ''}</span></button>`;
+  if (e.k === 'pr') return `<button class="it" data-go="#/pray">${h}<span class="pp">${I('pray', 19, 'currentColor', 2.2)}<span>${e.n}${e.len ? `، ${e.len} دقيقة` : ''}</span></span></button>`;
   const at = e.k === 'pa' ? 'data-go="#/pray"' : e.k === 'x' ? `data-go="#/exam/${e.ex}"` : e.k === 't' ? 'data-act="now"' : `data-item="${esc(e.k === 'r' ? e.of : e.id)}" data-day="${dayOf(e.s)}"`;
   return `<button class="it" ${at}>${h}<span class="bk${on ? ' on' : e.k !== 'x' && e.e <= n ? ' old' : ''}" style="--bc:${col(e.c)};min-height:${Math.round(clamp((e.e - e.s) * .5, 50, 76))}px">${I(icon(e.c), 23, col(e.c), 2.2)}<span class="fx"><b class="ell">${esc(L.label(e))}</b><span class="sub ell">${esc(info(e))}${e.k === 'w' && e.at ? '، ' + span(e.e - e.s) : ''}</span></span>${on ? '<span class="tg">الحين</span>' : e.rep ? I('re', 17, 'var(--sub)', 2.2) : ''}</span></button>`;
 };
