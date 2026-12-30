@@ -10,13 +10,13 @@ export function plan(n = now(), daysN = 14) {
   if (q.exam) for (const h of S.hw) if (h.due && !h.done) for (const m of h.at) put(X.alertAt(h, m), h.n, 'التسليم ' + X.whenText(h), '#/subs', 'h' + h.id + m);
   const R = q.plan ? L.tripsIn(t * DAY, (t + daysN) * DAY) : null;
   for (let d = t; d < t + daysN; d++) {
-    if (q.pray) for (const p of P.points(d).concat(P.fadila(d))) put(p.s, p.n, 'حان وقتها، ' + clock(p.s), '#/', p.id);
-    if (q.plan) for (const e of L.between(d * DAY, (d + 1) * DAY, true)) if ((e.k === 'p' || e.k === 'w') && dayOf(e.s) === d) { const r = R.get(e.id)?.go || 0; put(e.s - r - (r ? 5 : q.before), L.label(e), r ? `اطلع الحين، الطريق ${span(r)}. موعدك ${clock(e.s)}` : `${q.before ? 'بعد ' + span(q.before) + '، ' : ''}الساعة ${clock(e.s)}`, '#/day/' + iso(d), 'e' + e.id); }
+    if (q.pray) for (const p of P.points(d).concat(P.fadila(d))) put(p.s - q.prayB, p.n, `${q.prayB ? 'بعد ' + span(q.prayB) : 'حان وقتها'}، ${clock(p.s)}`, '#/', p.id);
+    if (q.plan) for (const e of L.between(d * DAY, (d + 1) * DAY, true)) if ((e.k === 'p' || e.k === 'w') && dayOf(e.s) === d) { const r = R.get(e.id)?.go || 0; put(e.s - r - (r ? q.lead : q.before), L.label(e), r ? `اطلع ${q.lead > 5 ? 'بعد ' + span(q.lead) : 'الحين'}، الطريق ${span(r)}. موعدك ${clock(e.s)}` : `${q.before ? 'بعد ' + span(q.before) + '، ' : ''}الساعة ${clock(e.s)}`, '#/day/' + iso(d), 'e' + e.id); }
     if (q.night) put(d * DAY + q.nightAt, 'عبّي الوقت المجهول', 'دقيقة وحدة، وتعرف وين راح يومك', '#/fill', 'n' + d);
-    if (q.morn) { const A = L.dayList(d).filter(e => !L.auto(e) && e.s > d * DAY + 360), h = S.hw.filter(z => !z.done && z.due === iso(d)).length; if (A.length || h) put(d * DAY + 390, 'صباح الخير', [A.length ? `${cnt(A.length, 'موعد واحد', 'موعدين', 'مواعيد', 'موعد')}، أولها ${L.label(A[0])} ${clock(A[0].s)}` : '', h ? cnt(h, 'واجب واحد', 'واجبين', 'واجبات', 'واجب') : ''].filter(Boolean).join('، '), '#/day', 'm' + d); }
+    if (q.morn) { const A = L.dayList(d).filter(e => !L.auto(e) && e.s > d * DAY + q.mornAt - 30), h = S.hw.filter(z => !z.done && z.due === iso(d)).length; if (A.length || h) put(d * DAY + q.mornAt, 'صباح الخير', [A.length ? `${cnt(A.length, 'موعد واحد', 'موعدين', 'مواعيد', 'موعد')}، أولها ${L.label(A[0])} ${clock(A[0].s)}` : '', h ? cnt(h, 'واجب واحد', 'واجبين', 'واجبات', 'واجب') : ''].filter(Boolean).join('، '), '#/day', 'm' + d); }
   }
   if (S.timer?.end) put(S.timer.end, `خلص وقت ${L.label(S.timer)}`, `صارلك ${spanN(S.timer.end - S.timer.s)}. خلصت ولا تكمل؟`, '#/', 'tend');
-  if (S.timer && q.timer) { const lim = {sleep: 660, study: 240, work: 600, uni: 420}[S.timer.c] || 180; put(S.timer.s + lim, `للحين ${L.label(S.timer)}؟`, 'المؤقت شغال من ' + spanN(lim), '#/', 'timer'); }
+  if (S.timer && q.timer) { const lim = L.timerMax(S.timer.c); put(S.timer.s + lim, `للحين ${L.label(S.timer)}؟`, 'المؤقت شغال من ' + spanN(lim), '#/', 'timer'); }
   return o.sort((a, b) => a.t - b.t).slice(0, 200);
 }
 const b64 = u => btoa(String.fromCharCode(...u)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), un64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));

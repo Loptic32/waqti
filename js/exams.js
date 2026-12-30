@@ -18,10 +18,10 @@ export function pace(x) {
   return e >= 2 ? `${u[0]} كل ${days(e)} وتخلص` : e === 1 ? `${u[0]} كل يوم وتخلص` : `${units(Math.ceil(L / d), x.unit)} باليوم وتخلص`;
 }
 export const paceLong = x => { const L = left(x), d = daysTo(x), u = U[x.unit] || U.ch; if (d === null) return ''; const a = d > 0 ? cnt(d, 'يوم واحد', 'يومين', 'أيام', 'يوم') + ' على الامتحان. ' : d === 0 ? 'الامتحان اليوم. ' : ''; if (!L || d <= 0) return a; const e = Math.floor(d / L); return a + (e >= 1 ? `خلّص ${u[0]} كل ${e === 1 ? 'يوم' : days(e)}.` : `خلّص ${units(Math.ceil(L / d), x.unit)} باليوم.`); };
-/* قبلها بيوم أو أكثر: الساعة ٨ بالليل. أقل من يوم: بالضبط */
+/* قبلها بأيام كاملة: الساعة اللي حطها (٨ بالليل). غيرها: بالضبط */
 /* الواجب نفس الشي، بس يومه due، وبدون ساعة يعني لين آخر اليوم */
 export const dueOf = x => x.date || x.due;
-export const alertAt = (x, m) => m >= DAY ? (fromIso(dueOf(x)) - Math.round(m / DAY)) * DAY + 1200 : fromIso(dueOf(x)) * DAY + (x.time ? toMin(x.time) : x.due ? DAY : 480) - m;
+export const alertAt = (x, m) => m >= DAY && m % DAY === 0 ? (fromIso(dueOf(x)) - m / DAY) * DAY + S.set.examAt : fromIso(dueOf(x)) * DAY + (x.time ? toMin(x.time) : x.due ? DAY : 480) - m;
 export const alertName = m => m === 10080 ? 'أسبوع' : m === 20160 ? 'أسبوعين' : m % DAY === 0 ? days(m / DAY) : span(m);
 export const alertBefore = m => { const n = alertName(m); return /^\d/.test(n) ? 'قبلها بـ ' + n : 'قبلها ب' + n; };
 export const alertText = (x, m) => { const t = alertAt(x, m); return dayText(dayOf(t)) + '، ' + clockAP(t) + (t < now() ? ' (فات)' : ''); };

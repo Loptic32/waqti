@@ -2,13 +2,15 @@
 import {today, uid, now} from './util.js'; import {PRE} from './data.js';
 export const KEY = 'waqti.v1', PRAY = 'waqti.pray';
 const DEF = () => ({v: 4, since: today(), from: 0, mat: today(), look: 'a', ready: 0, secs: [], words: {}, subs: [], week: [], exams: [], hw: [], goals: [], big: [], rep: [], off: [], timer: null, hold: null, skip: {}, bk: '', pend: [], led: [], seen: {}, dev: null,
-  set: {remind: 1, push: 0, hide: 0, pray: 1, plan: 1, exam: 1, night: 1, morn: 1, timer: 1, before: 10, nightAt: 1290}});
+  set: {remind: 1, push: 0, hide: 0, pray: 1, plan: 1, exam: 1, night: 1, morn: 1, timer: 1, before: 10, lead: 5, prayB: 0, forget: 0, nightAt: 1290, mornAt: 390, examAt: 1200, pl: [15, 20, 20, 15]}});
 /* أي نسخة قديمة تتحول للشكل اليديد بدون ما يضيع شي */
 export function migrate(s) {
   if (!s || typeof s !== 'object' || Array.isArray(s) || !(s.v >= 1)) return null;
   const d = DEF(), o = {...d, ...s, set: {...d.set, ...(s.set || {})}};
   for (const k of ['secs', 'subs', 'week', 'exams', 'hw', 'goals', 'big', 'rep', 'off', 'pend', 'led']) if (!Array.isArray(o[k])) o[k] = [];
   if (!Number.isFinite(o.mat)) o.mat = today();
+  for (const k of ['before', 'lead', 'prayB', 'forget', 'nightAt', 'mornAt', 'examAt']) if (!(o.set[k] >= 0)) o.set[k] = d.set[k];
+  if (!Array.isArray(o.set.pl) || o.set.pl.length !== 4 || !o.set.pl.every(m => m > 0)) o.set.pl = d.set.pl;
   for (const k of ['words', 'skip', 'seen']) if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {};
   if (!'abc'.includes(o.look) || !o.look) o.look = 'a';
   for (const e of o.exams) { if (!Array.isArray(e.done)) e.done = []; if (!Array.isArray(e.at)) e.at = []; }

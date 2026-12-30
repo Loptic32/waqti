@@ -3,7 +3,7 @@ import {S, log} from './store.js';
 import {DAY, ym, today, now, monStart, monNext, monLen, iso, hrs, times, cnt, kdS, dayOf, MON, fromIso, mins, span} from './util.js';
 import * as L from './line.js'; import * as M from './money.js'; import * as X from './exams.js';
 export const target = (g, m = ym(today())) => { let t = g.t; for (const k of Object.keys(g.by || {}).sort()) if (k <= m) t = g.by[k]; return t; };
-const hourName = h => h === 24 || h === 0 ? 12 : h > 12 ? h - 12 : h;
+export const hourName = h => { const m = Math.round(h % 24 * 60); return (Math.floor(m / 60) % 12 || 12) + (m % 60 ? ':' + String(m % 60).padStart(2, '0') : ''); };
 const night = (g, a, b) => { const H = g.h <= 6 ? g.h + 24 : g.h, seen = new Set(); for (const e of log) if (e.c === 'sleep' && e.k !== 'r') { const d = dayOf(e.s - 720), x = e.s - d * DAY; if (e.s <= now() && x >= 1080 && x <= H * 60 && d >= a && d < b) seen.add(d); } return seen.size; };
 export function value(g, m = ym(today())) {
   const a = monStart(m), b = monStart(monNext(m)), t = target(g, m); let v = 0, text = '';

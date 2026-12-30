@@ -1,5 +1,5 @@
 /* النماذج: تعديل موعد، إضافة موعد، اختيار القسم */
-import {$, $$, esc, now, today, dayOf, DAY, iso, fromIso, hhmm, toMin, span, clock, near, uid, dow, D7} from './util.js';
+import {$, $$, esc, now, today, dayOf, DAY, iso, fromIso, hhmm, toMin, span, clock, near, uid, dow, D7, latin} from './util.js';
 import {S, save, snap, addE, setE, getE} from './store.js';
 import * as L from './line.js'; import {I, badge, sheet, toast, popLayer, go, col, solid, icon} from './ui.js';
 
@@ -7,6 +7,13 @@ export const secs = () => S.secs;
 /* أزرار الأقسام بأيقوناتها */
 export const secChips = (on, attr, extra = '') => `<div class="cx">${S.secs.map(x => `<button type="button" class="r${x.id === on ? ' on' : ''}" style="gap:7px${x.id === 'misc' ? ';border-style:dashed' : ''}" ${attr}="${esc(x.id)}">${I(x.ic, 19, col(x.id), 2.2)}${esc(x.n)}</button>`).join('')}${extra}</div>`;
 export const pickIn = (root, sel, f) => root.addEventListener('click', e => { const b = e.target.closest(sel); if (!b || !root.contains(b)) return; for (const x of b.parentElement.children) x.classList.toggle('on', x === b); f && f(b); });
+
+/* رقم أو مدة على كيفه، ترجع بالدقايق. k: كم وحدة تنعرض (0 يعني رقم بس) */
+const UN = [[1, 'دقيقة'], [60, 'ساعة'], [DAY, 'يوم'], [7 * DAY, 'أسبوع']];
+export const numIn = (k = 2) => `<input class="in num" data-num inputmode="decimal" maxlength="5" autocomplete="off" aria-label="الرقم" placeholder="اكتب الرقم" style="font-size:24px;text-align:center">${k ? `<div class="card seg" style="padding:4px;border-radius:14px;margin-top:9px">${UN.slice(0, k).map((u, i) => `<button type="button" data-un="${u[0]}" class="${i ? '' : 'on'}" aria-pressed="${!i}">${u[1]}</button>`).join('')}</div>` : ''}`;
+export const numOf = (b, lo, hi) => { const m = Math.round(parseFloat(latin($('[data-num]', b).value)) * +($('[data-un].on', b)?.dataset.un || 1)); return m >= lo && m <= hi ? m : null; };
+document.addEventListener('click', e => { const u = e.target.closest?.('[data-un]'); if (u) for (const z of u.parentElement.children) { z.classList.toggle('on', z === u); z.setAttribute('aria-pressed', z === u); } });
+export const numSheet = (q, f, {k = 2, lo = 1, hi = DAY} = {}) => sheet(q, `${numIn(k)}<p class="bad" hidden style="font-weight:600;margin-top:10px">اكتب رقم من ${k ? `${span(lo)} لين ${hi % DAY ? span(hi) : hi / DAY === 1 ? 'يوم' : hi / DAY + ' يوم'}` : `${lo} لين ${hi}`}</p><button class="big" style="margin-top:14px">تمام</button>`, b => { const i = $('[data-num]', b), ok = () => { const v = numOf(b, lo, hi); if (v === null) { $('.bad', b).hidden = false; return i.focus(); } f(v); }; $('.big', b).onclick = ok; i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } }; i.focus({preventScroll: true}); });
 
 /* مرة، كل يوم، أو أيام يختارها */
 const REP = [['1', 'مرة'], ['d', 'كل يوم'], ['w', 'أيام أختارها']], WD = [6, 0, 1, 2, 3, 4, 5];
