@@ -77,11 +77,13 @@ export const stars = () => S.look === 'b' ? `<i style="background:linear-gradien
 
 /* ---------- الطبقات: الورقة والمايك. زر الرجوع مال التلفون يسكرهم ---------- */
 const stack = []; let skip = 0;
-export const pushLayer = close => { history.pushState({ov: stack.length + 1}, ''); stack.push(close); };
-export const popLayer = () => { if (stack.length) { const f = stack.pop(); skip++; history.back(); f(); } };
+/* طبقة تنفتح والرجوع للحين ما خلص (owed): نأجل خطوتها، وإلا الرجوع اللي بعده يطلع من البرنامج */
+let owed = 0; const step = () => history.pushState({ov: stack.length}, '');
+export const pushLayer = close => { stack.push(close); if (skip) owed++; else step(); };
+export const popLayer = () => { if (stack.length) { const f = stack.pop(); if (owed) owed--; else { skip++; history.back(); } f(); } };
 export const layers = () => stack.length;
-export const dropLayers = () => { while (stack.length) stack.pop()(); };
-addEventListener('popstate', () => { if (skip) { skip--; return; } if (stack.length) stack.pop()(); else render(true); });
+export const dropLayers = () => { owed = 0; while (stack.length) stack.pop()(); };
+addEventListener('popstate', () => { if (skip) { skip--; while (!skip && owed) { owed--; step(); } return; } if (stack.length) stack.pop()(); else render(true); });
 let shClose = null;
 /* ورقة: html ثم f(عنصر، سكّر) تركب الأزرار */
 export function sheet(title, html, f, onClose) {

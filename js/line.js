@@ -26,11 +26,19 @@ export const rep = id => S.rep.find(r => r.id === id);
 /* محاضرات الأيام اللي طافت تنكتب بالسجل، عشان تغيير الجدول ما يغيّر الماضي */
 export function settle() { const t = today(); if (S.mat >= t) return; const L = []; for (let d = Math.max(S.mat, t - 60); d < t; d++) for (const w of classes(d)) { const r = roadOf(w); if (!log.some(e => e.id === w.id)) L.push({id: w.id, s: w.s, e: w.e, c: w.c, sub: w.sub || undefined, n: w.rep ? w.n : label(w), at: w.at, k: 'l', ...(r ? {road: r} : {}), ...(w.back === 0 ? {back: 0} : {})}); } S.rep = S.rep.filter(r => !(r.to < t)); S.mat = t; for (const k in S.skip) if (k.slice(-10) < iso(t - 1)) delete S.skip[k]; if (L.length) addE(L); save(); }
 export const examEv = x => x.time && x.date ? {id: 'x:' + x.id, s: fromIso(x.date) * DAY + toMin(x.time), e: fromIso(x.date) * DAY + toMin(x.time), c: 'exam', n: 'امتحان ' + x.n, k: 'x', ex: x.id} : null;
+/* الدراسة بفترات: T.pom = {w دراسة، r راحة، k كم فترة، o دقايق طافت قبل ما يوقف ويكمل}. كله ينحسب من وقت البداية، فما يضيع إذا انسكر البرنامج */
+export const pomAll = p => p.k * p.w + (p.k - 1) * p.r;
+export function pomAt(T, n = now()) { const {w, r, k, o = 0} = T.pom, el = o + n - T.s, i = Math.min(k - 1, Math.floor(el / (w + r))), q = el - i * (w + r), rest = q >= w && i < k - 1; return {el, i, rest, done: q, left: (rest ? w + r : w) - q}; }
+/* الدراسة بروحها والراحة بروحها. [من، لين، راحة] */
+export function parts(T, z) {
+  if (!T.pom) return [[T.s, z, 0]]; const {w, r, k, o = 0} = T.pom, b = T.s - o, A = []; for (let i = 0; i < k; i++) { const a = b + i * (w + r), last = i === k - 1; A.push([a, last ? Math.max(z, a) : a + w, 0]); if (!last) A.push([a + w, a + w + r, 1]); }
+  return A.map(([s, e, x]) => [Math.max(s, T.s), Math.min(e, z), x]).filter(([s, e, x]) => e > s && (!x || sec('rest')));
+}
 /* المكتوب بس: السجل والجدول والمؤقت */
 function raw(a, b) {
   const L = log.filter(e => e.s < b && e.e > a).map(e => ({...e})), n = now();
   for (let d = dayOf(a) - 1; d <= dayOf(b - 1); d++) for (const w of classes(d)) if (w.s < b && w.e > a) L.push(w);
-  if (S.timer && S.timer.s < b && n > a) L.push({id: 'timer', s: S.timer.s, e: Math.max(n, S.timer.s), c: S.timer.c, n: S.timer.n || '', sub: S.timer.sub, k: 't'});
+  if (S.timer && S.timer.s < b && n > a) for (const [s, e, x] of parts(S.timer, Math.max(n, S.timer.s))) if (s < b && e > a || !S.timer.pom) L.push({id: 'timer', s, e, k: 't', ...(x ? {c: 'rest', n: ''} : {c: S.timer.c, n: S.timer.n || '', sub: S.timer.sub})});
   return L;
 }
 /* الطريق روحة وردة لكل موعد برا البيت. ما في ردة إذا قال «أروح مكان ثاني» (back: 0)، أو الموعد اللي عقبه قريب وما يمديه يرجع.

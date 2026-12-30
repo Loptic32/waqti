@@ -1,6 +1,6 @@
-/* الغياب والمعدل. كل مادة تشيل بيانها: abs الغياب، lim الحد، hr الساعات، gr الدرجات، let التقدير النهائي إذا نزل */
+/* الغياب والمعدل. كل مادة تشيل بيانها: abs الغياب، e المحاضرة نفسها عشان ترجع، lim الحد، hr الساعات، gr الدرجات، let التقدير النهائي إذا نزل */
 import {$, esc, now, today, DAY, iso, fromIso, dayText, near, clock, cnt, hoursT, latin, norm, uid} from '../util.js';
-import {S, save, snap} from '../store.js'; import * as L from '../line.js';
+import {S, save, snap, addE} from '../store.js'; import * as L from '../line.js';
 import {I, badge, bar, opt, hint, sheet, toast, go, popLayer, top, inner, stars} from '../ui.js'; import {numSheet} from '../forms.js'; import {jsonIn} from './subjects.js';
 
 /* ---------- الغياب ---------- */
@@ -9,7 +9,7 @@ const risky = s => !!s.lim && !!s.abs.length && s.lim - s.abs.length <= 1;
 /* محاضرات آخر أسبوعين، الأحدث أول */
 export const lectures = (id, a = (today() - 14) * DAY, b = now() + 1) => L.between(a, b, true).filter(e => /^w:/.test(e.id) && L.sub(e.sub) && (!id || e.sub === id)).reverse();
 /* المحاضرة اللي غابها تنشال من يومه، لأنها ما صارت. يرجع null إذا مكتوبة من قبل */
-export function absent(s, d, x) { const a = x ? x.s - d * DAY : null, k = iso(d); if (s.abs.some(q => q.d === k && (a === null || q.a === a))) return null; const u = snap(); if (x) L.drop(x); L.sub(s.id).abs.push({d: k, a, ...(x ? {w: x.id} : {})}); save(); return u; }
+export function absent(s, d, x) { const a = x ? x.s - d * DAY : null, k = iso(d); if (s.abs.some(q => q.d === k && (a === null || q.a === a))) return null; const u = snap(); if (x) L.drop(x); L.sub(s.id).abs.push({d: k, a, ...(x ? {w: x.id} : {}), ...(x?.k === 'l' ? {e: x} : {})}); save(); return u; }
 function limit(s) { numSheet(`كم غياب مسموح بـ${s.n}؟`, v => { s.lim = v; save(); popLayer(); }, {k: 0, lo: 1, hi: 60}); }
 function missSheet() {
   const A = lectures().filter(x => !L.sub(x.sub).abs.some(q => q.w === x.id)).slice(0, 8), ok = (s, d, x) => { const u = absent(s, d, x); popLayer(); toast(u ? `غياب ${s.n}، ${missText(L.sub(s.id))}` : 'مكتوبة من قبل', u ? 'تراجع' : '', u); };
@@ -26,7 +26,7 @@ export function absPage(el) {
   ${s ? `<div class="card" style="padding:13px 16px"><div class="r sb"><b class="ell" style="font-size:18px">${esc(s.n)}، متى غبت؟</b><button class="pill" data-v="lim">${s.lim ? 'غيّر الحد' : 'حط الحد'}</button></div>${s.abs.length ? s.abs.map((q, i) => [q, i]).sort((x, y) => x[0].d < y[0].d ? 1 : -1).map(([q, i], k) => `<div class="r" style="gap:10px;min-height:46px;${k ? 'border-top:1px solid var(--line)' : ''}"><b class="fx" style="font-size:16.5px">${dayText(fromIso(q.d))}</b><span class="sub num">${q.a === null ? '' : clock(q.a)}</span><button data-x="${i}" class="bd" style="width:44px;height:44px;margin-inline-end:-10px" aria-label="امسح غياب ${dayText(fromIso(q.d))}">${I('x', 19, 'var(--sub)', 2.6)}</button></div>`).join('') : '<div class="sub" style="padding-top:8px">ما غبت ولا مرة</div>'}</div>` : ''}${Z.length ? `<button class="big" data-v="miss">غبت محاضرة</button>${hint('أو قول: غبت عن الكيمياء اليوم')}` : ''}</div>`;
   el.onclick = e => {
     const q = e.target.closest('[data-s]'), x = e.target.closest('[data-x]'), v = e.target.closest('[data-v]')?.dataset.v; if (q) { const z = L.sub(q.dataset.s); sel = z.id; z.lim ? absPage(el) : limit(z); }
-    if (x) { const u = snap(), a = s.abs.splice(+x.dataset.x, 1)[0]; if (a.w) delete S.skip[a.w]; save(); toast('انمسح الغياب', 'تراجع', u); } if (v === 'lim') limit(s); if (v === 'miss') missSheet();
+    if (x) { const u = snap(), a = s.abs.splice(+x.dataset.x, 1)[0]; if (a.e) addE([a.e]); else if (a.w) delete S.skip[a.w]; save(); toast('انمسح الغياب', 'تراجع', u); } if (v === 'lim') limit(s); if (v === 'miss') missSheet();
   };
 }
 

@@ -4,8 +4,8 @@ import {$, esc, now, today, dayOf, DAY, clock, clockP, clockAP, span, spanN, abo
 import {S, save, snap, addE, delE, getE} from './store.js';
 import * as L from './line.js'; import * as P from './pray.js'; import * as M from './money.js'; import * as X from './exams.js';
 import {I, micI, badge, opt, hdr, frame, sceneArt, pushLayer, popLayer, layers, go, toast, motion, col, refresh, sheet} from './ui.js';
-import {PRE} from './data.js'; import {detail} from './detail.js'; import {secChips, editItem, openItem, resolve, itemForm, repText, numIn, numOf} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet, pause, resume, stopNow} from './pages/today.js'; import {openApp} from './pages/settings.js';
-import {editOff, offText} from './pages/subjects.js'; import {absent, lectures, missText} from './pages/study.js';
+import {PRE} from './data.js'; import {detail} from './detail.js'; import {secChips, editItem, openItem, resolve, itemForm, repText, numIn, numOf} from './forms.js'; import {setResult, DRAFT} from './pages/exam.js'; import {setDraft} from './pages/goals.js'; import {fromPre} from './pages/settings.js'; import {reSheet, stopAt, pickSheet, ringSheet, pause, resume, stopNow, pomSheet} from './pages/today.js'; import {openApp} from './pages/settings.js';
+import {editOff, offText} from './pages/subjects.js'; import {absent, lectures, missText} from './pages/study.js'; import {isAsk, answer} from './ask.js';
 /* global Hear, Understand, TimeLog, Exam */
 const CANCEL = Symbol('cancel'), QUIET = 2000; let vb, box, run = 0, kill = null, said = '', idle = 0, ctx = null;
 export const setCtx = f => { ctx = f; };
@@ -40,6 +40,8 @@ function done({ic, t, s, undo, edit, b1, b2, extra = '', row}) {
 }
 const note = (t, s, btn, f) => { show(`<div class="card" style="padding:16px"><b style="font-size:20px;display:block;line-height:1.4">${esc(t)}</b><div class="sub" style="font-size:16.5px;line-height:1.5;margin-top:4px">${esc(s)}</div><div class="two"><button data-v="again">جرب مرة ثانية</button>${btn ? `<button class="go" data-v="go">${btn}</button>` : '<button data-v="x">سكّر</button>'}</div></div>`); vb.onclick = e => { const v = e.target.closest('[data-v]')?.dataset.v; if (v === 'again') open(said); if (v === 'x') popLayer(); if (v === 'go') f(); }; };
 
+const answered = h => { show(`${h}<div class="card" style="padding:14px 16px"><b style="font-size:17px">وتقدر تسأل:</b><div class="sub" style="font-size:16px;line-height:1.9">كم درست هالأسبوع؟<br>متى آخر مرة رحت النادي؟<br>كم مرة رحت الديوانية هالشهر؟<br>شنو عندي باجر؟<br>كم نمت أمس؟</div><div class="two"><button data-v="q">سؤال ثاني</button><button class="go" data-v="x">تمام</button></div></div>`); vb.scrollTop = 0; vb.onclick = e => { const v = e.target.closest('[data-v]')?.dataset.v; if (v === 'q') open(); if (v === 'x') popLayer(); }; };
+
 /* ---------- البداية ---------- */
 export async function submit(raw) {
   clearTimeout(idle); raw = raw.replace(/\s+/g, ' ').trim(); if (!raw) return; stopFlow(); const me = run; said = raw; $('#say')?.blur(); const h_ = Hear(raw), t = claude(norm(h_)) || h_;
@@ -62,6 +64,15 @@ async function route(t, raw) {
   if (S.timer && (/^(?:ابي |ابغي )?و?(?:وقف|وقفي|بوقف|اوقف|ايقاف|سكر) (?:ال)?(?:مؤقت|موقت|تايمر)(?: شوي| موقت| مؤقت)?$/.test(n) || /^(?:وقف|وقفي|بوقف|ايقاف|توقف) (?:شوي|مؤقت|موقت)$/.test(n))) { pause(); return popLayer(); }
   if (S.hold && /^(?:ابي |ابغي |الحين )?(?:و?كمل|كملي|بكمل|اكمل|رجعت|شغل|استانف)(?: (?:ال)?(?:مؤقت|موقت|تايمر)| الحين| اكمل)?$/.test(n)) { popLayer(); return resume(); }
   if (S.hold && !S.timer && T.kind === 'stop' && (!T.cat || T.cat === S.hold.c)) { popLayer(); return stopNow(); }
+  if (isAsk(n)) {
+    if (has(n, 'غبت|غبنا')) return go('#/abs'); let d = has(n, 'اليوم|امس|البارح|البارحه|باجر|بكره') ? null : oneDay(n)?.d ?? null; if (d !== null && has(n, PAST)) while (d > today()) d -= 7;
+    const h = answer(n, said, {own: own(), sub: subIn(n)[0]?.[0], day: d}); if (h) return answered(h);
+  }
+  /* «بدرس بفترات»، «4 فترات 50 دقيقة وراحة 10» */
+  if (has(n, 'بفترات|بومودورو|(?:\\d+|ثلاث|اربع|خمس|ست) فترات') && !has(n, PAST)) {
+    const [w, r] = n.split(/(?:^| )و?راحه(?= |$)/), c = TimeLog.parse(w, new Date(), own()).cat || 'study', k = /(\d+|ثلاث|اربع|خمس|ست) فترات/.exec(n)?.[1];
+    if (['study', 'hw', 'read', 'hawza'].includes(c)) { const v = [howLong(w), r && (howLong(r) || +/\d+/.exec(r)?.[0]), k && ({ثلاث: 3, اربع: 4, خمس: 5, ست: 6}[k] || k)], sub = subIn(n)[0]?.[0].id; popLayer(); return pomSheet(L.sec(c) ? c : 'study', {sub, v}); }
+  }
   if (!/^#\/exam/.test(location.hash) && !has(n, EX)) { const m = howLong(n); if (has(n, '(?:ال|ب|لل)?(?:مؤقت|موقت|تايمر)') || m && has(n, 'نبهني|نبهيني') && !has(n, 'قبل')) return alarm(t, n, T, m); }
   if (has(n, HOL) && !has(n, PAST + '|صرفت|دفعت|شريت|خذيت|كم|شكثر|ساعه|ساعتين|ساعات|دقيقه|دقايق') && !has(n, EX)) return holiday(raw, n);
   if (has(n, 'غبت|غبنا|غايب|غايبه|ما حضرت|ما رحت (?:ال|لل)?(?:محاضره|محاضرات|كلاس)') && !has(n, 'كم|شكثر') && (has(n, '(?:ال|لل)?(?:محاضره|محاضرات|كلاس|ماده|جامعه)') || subIn(n).length)) return missed(n);
@@ -257,7 +268,7 @@ async function prayed(t, n) {
   else if (d === today() && (nowSaid || good === null || p && t0 >= p.s && !(has(n, 'فضيله|الفضيله') && f && f.s > t0))) s = t0; else s = good ?? d * DAY + await hourAsk('الساعة كم؟');
   if (past && s + len > t0) { if (t0 - s >= 5) len = t0 - s; else s = t0 - len; }
   /* المؤقت شغال: قبل الصلاة ينحفظ. وإذا صلى وخلص، يكمل من بعدها. x: الثنتين مع بعض */
-  const e = s + len, T0 = S.timer; let x = 0; if (T0 && s <= t0 && e > T0.s) { const u = snap(), v = await pick(`المؤقت شغال على ${L.label(T0)} من ${clock(T0.s)}`, past ? [[1, 'أشيل وقت الصلاة منه', 'والمؤقت يكمل بعدها'], [0, 'خله مثل ما هو']] : [[1, 'وقّفه وأصلي'], [0, 'خله شغال']]); if (v) { stopAt(Math.max(s, T0.s)); if (past) { S.timer = {...T0, s: e}; save(); } kept = u; } else x = 1; }
+  const e = s + len, T0 = S.timer; let x = 0; if (T0 && s <= t0 && e > T0.s) { const u = snap(), v = await pick(`المؤقت شغال على ${L.label(T0)} من ${clock(T0.s)}`, past ? [[1, 'أشيل وقت الصلاة منه', 'والمؤقت يكمل بعدها'], [0, 'خله مثل ما هو']] : [[1, 'وقّفه وأصلي'], [0, 'خله شغال']]); if (v) { const q = T0.pom && {...T0.pom, o: L.pomAt(T0, Math.max(s, T0.s)).el}; stopAt(Math.max(s, T0.s)); if (past) { S.timer = {...T0, s: e, ...(q ? {pom: q, end: e + L.pomAll(q) - q.o} : {})}; save(); } kept = u; } else x = 1; }
   await keep([{s, e, c: 'pray', n: 'صلاة ' + PT_[w], pw: w, k: e <= t0 ? 'l' : 'p', ...(x ? {x} : {})}], '', n);
 }
 let kept = null;

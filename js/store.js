@@ -2,7 +2,7 @@
 import {today, uid, now} from './util.js'; import {PRE} from './data.js';
 export const KEY = 'waqti.v1', PRAY = 'waqti.pray';
 const DEF = () => ({v: 4, since: today(), from: 0, mat: today(), look: 'a', ready: 0, secs: [], words: {}, subs: [], week: [], exams: [], hw: [], goals: [], big: [], rep: [], off: [], timer: null, hold: null, skip: {}, bk: '', pend: [], led: [], seen: {}, dev: null,
-  set: {remind: 1, push: 0, hide: 0, pray: 1, plan: 1, exam: 1, night: 1, morn: 1, timer: 1, before: 10, lead: 5, prayB: 0, forget: 0, nightAt: 1290, mornAt: 390, examAt: 1200, pl: [15, 20, 20, 15]}});
+  set: {remind: 1, push: 0, hide: 0, pray: 1, plan: 1, exam: 1, night: 1, morn: 1, timer: 1, before: 10, lead: 5, prayB: 0, forget: 0, nightAt: 1290, mornAt: 390, examAt: 1200, pl: [15, 20, 20, 15], pom: [25, 5, 4]}});
 /* أي نسخة قديمة تتحول للشكل اليديد بدون ما يضيع شي */
 export function migrate(s) {
   if (!s || typeof s !== 'object' || Array.isArray(s) || !(s.v >= 1)) return null;

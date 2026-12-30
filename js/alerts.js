@@ -16,6 +16,7 @@ export function plan(n = now(), daysN = 14) {
     if (q.morn) { const A = L.dayList(d).filter(e => !L.auto(e) && e.s > d * DAY + q.mornAt - 30), h = S.hw.filter(z => !z.done && z.due === iso(d)).length; if (A.length || h) put(d * DAY + q.mornAt, 'صباح الخير', [A.length ? `${cnt(A.length, 'موعد واحد', 'موعدين', 'مواعيد', 'موعد')}، أولها ${L.label(A[0])} ${clock(A[0].s)}` : '', h ? cnt(h, 'واجب واحد', 'واجبين', 'واجبات', 'واجب') : ''].filter(Boolean).join('، '), '#/day', 'm' + d); }
   }
   if (S.timer?.end) put(S.timer.end, `خلص وقت ${L.label(S.timer)}`, `صارلك ${spanN(S.timer.end - S.timer.s)}. خلصت ولا تكمل؟`, '#/', 'tend');
+  if (S.timer?.pom) { const {w, r, k, o: o0 = 0} = S.timer.pom; for (let i = 0; i < k - 1; i++) { const a = S.timer.s - o0 + i * (w + r) + w; put(a, `راحة ${span(r)}`, `خلصت الفترة ${i + 1} من ${k}`, '#/', 'pom' + i); put(a + r, `الفترة ${i + 2} من ${k}`, `خلصت الراحة، ارجع لـ${L.label(S.timer)}`, '#/', 'por' + i); } }
   if (S.timer && q.timer) { const lim = L.timerMax(S.timer.c); put(S.timer.s + lim, `للحين ${L.label(S.timer)}؟`, 'المؤقت شغال من ' + spanN(lim), '#/', 'timer'); }
   return o.sort((a, b) => a.t - b.t).slice(0, 200);
 }
