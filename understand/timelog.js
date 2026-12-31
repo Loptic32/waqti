@@ -47,18 +47,20 @@ const TimeLog = (() => {
     const s = norm(text), T = s.split(' '), has = r => r.test(' ' + s + ' '), nowM = now.getHours() * 60 + now.getMinutes();
     let day = 0; if (has(/ (امس|البارح|البارحه) /)) day = -1; if (has(/ (اول امس|اول البارح) /)) day = -2; if (has(/ (باجر|بكره) /)) day = has(/ (عقب|بعد) (باجر|بكره) /) ? 2 : 1;
     const cat = category(T, own), out = {kind: 'log', cat: cat.id, day, from: null, to: null, min: null, ask: []};
-    const eve = ['wife', 'fam', 'fun'].includes(cat.id) && day > 0 ? 'eve' : true; const future = day > 0 || T.some(w => /^(باخذ|بسبح|بتسبح|بتحمم|بتروش|بغتسل|بدرس|بنام|بصلي|بقعد|بروح|بتغدي|بتعشي|بلعب|براجع|بذاكر|بحل|برقد|بتريق|ابي)$/.test(w));
+    /* «بعد ربع ساعة راح أنام 3 ساعات»: يبدي بعد ربع ساعة. «نمت بعد ساعتين» صار، مو جاي */
+    const w0 = T.findIndex((w, i) => /^(بعد|عقب)$/.test(w) && dur(T, i + 1)), ahead = day === 0 && w0 >= 0 && !T.some(w => /^(?!ال|بيت|بنت|وقت|و?احنا|عندنا|معانا).+([^ا]ت|نا)$/.test(w));
+    const eve = ['wife', 'fam', 'fun'].includes(cat.id) && day > 0 ? 'eve' : true; const future = day > 0 || T.some(w => /^(باخذ|بسبح|بتسبح|بتحمم|بتروش|بغتسل|بدرس|بنام|بصلي|بقعد|بروح|بتغدي|بتعشي|بلعب|براجع|بذاكر|بحل|برقد|بتريق|ابي)$/.test(w)) || has(/ (راح|رح) (?!ال)[انت]\S{2}/) || ahead;
     if (has(/ (بادي|ببدي|بديت|ابدا|ببدا|شغل|بلش|ببلش|بلشت) /) && !has(/ من .+ (لين|الي|لحد) /) && !future) { out.kind = 'start'; out.from = nowM; if (has(/ (بديت|بلشت|بادي) /)) out.from = began(T, nowM); if (!out.cat) out.ask.push('شنو'); return out; }
     /* «صارلي ساعة أدرس وللحين مكمل»: للحين ما خلص. on = المؤقت يكمل من وقت ما بدا */
     const still = day === 0 && !future && has(/ (صارلي|صارلنا|صار لي|صار لنا|للحين|لي الحين|لحد الحين|لحد هالحين|مكمل|مكملين|مستمر|مستمرين|بعدني|بعدنا|قاعد|قاعده|قاعدين|جالس|جالسه|منسدح|منسدحه|مسترخي|مرتاح|مرتاحه|وانا|واحنا|وانه) /) && !has(/ (خلصت|وقفت|انتهيت|سكرت|كنت|كنا) /);
     let D = null, C = null, R = null; const g = T.findIndex(w => /^(لين|الي|لحد|لي)$/.test(w)), f = T.findIndex(w => w === 'من');
     if (g > 0) { const to = clock(T, g + 1), fr = f >= 0 && f < g ? clock(T, f + 1) : clock(T, g - 1) || clock(T, g - 2); if (fr && to) R = [fr, to]; else if (fr && /^(الحين|هالحين|توني)$/.test(T[g + 1] || '')) R = [fr, null]; }
     else if (f >= 0 && /^(وانا|واحنا|وانه)$/.test(T.slice(f + 1).find(w => /^وا(نا|حنا|نه)$/.test(w)) || '')) { const c = clock(T, f + 1); if (c) R = [c, null]; }
-    if (!R) { for (let i = 0; i < T.length; i++) { if (/^(الساعه)$/.test(T[i])) { const c = clock(T, i); if (c && !C) { C = c; i += c[2] - 1; continue; } } const d = dur(T, i); if (d) { const p = T[i - 1]; if (/^(قبل|جم|كم)$/.test(p || '')) { out.ago = d[0]; } else D = (D || 0) + d[0]; i += d[1] - 1; } } }
-    if (R || C) out.clock = 1;
+    if (!R) { for (let i = 0; i < T.length; i++) { if (/^(الساعه)$/.test(T[i])) { const c = clock(T, i); if (c && !C) { C = c; i += c[2] - 1; continue; } } const d = dur(T, i); if (d) { const p = T[i - 1]; if (/^(قبل|جم|كم)$/.test(p || '')) { out.ago = d[0]; } else if (ahead && i === w0 + 1) out.in = d[0]; else D = (D || 0) + d[0]; i += d[1] - 1; } } }
+    if (R || C) out.clock = 1; else if (out.in) { out.clock = 1; out.from = nowM + out.in; }
     if (R) { const [a, b] = R; if (day > 0 || future) { const x = pick(a[0], a[1] || (b && b[1] === 'am' ? 'am' : null), day ? 420 : nowM, eve); let y = b[0]; while (y <= x) y += 720; out.from = x; out.to = y; } else { let y = b ? pick(b[0], b[1], day < 0 ? 1439 : nowM, false) : nowM; let x = a[1] ? pick(a[0], a[1], y, false) : a[0]; while (x + 720 < y) x += 720; if (x >= y) x -= 720; if (out.cat === 'sleep') { x = a[0] + 720 - 1440; if (a[0] < 360) x = a[0]; y = b ? b[0] : nowM; if (!a[1] && a[0] >= 360 && y - x > 960) { x = a[0]; } } out.from = x; out.to = y; } out.min = out.to - out.from; }
     else if (D && !future && day === 0) { const end = nowM - (out.ago || 0); if (C) { out.from = pick(C[0], C[1], nowM, false); out.to = out.from + D; } else { out.to = end; out.from = end - D; const pt = T.some(w => /^(الصبح|الفجر)$/.test(w)) ? [240, 720] : T.includes('الظهر') ? [690, 930] : T.includes('العصر') ? [870, 1080] : null; if (pt && (end < pt[0] || end > pt[1])) { out.from = out.to = null; out.ask.push('متى'); } } out.min = D; }
-    else if (D) { out.min = D; if (C) { out.from = pick(C[0], C[1], day ? 420 : nowM, eve); out.to = out.from + D; } else out.ask.push('متى'); }
+    else if (D) { out.min = D; if (out.in && !C) out.to = out.from + D; else if (C) { out.from = pick(C[0], C[1], day ? 420 : nowM, eve); out.to = out.from + D; } else out.ask.push('متى'); }
     else if (!future && has(/ (خلصت|وقفت|وقف|انتهيت|سكرت) /)) { out.kind = 'stop'; out.to = nowM; return out; }
     else if (C && future) { out.from = pick(C[0], C[1], day ? 420 : nowM, true); out.ask.push('كم'); } else out.ask.push('كم');
     if (still && out.kind === 'log') { out.on = 1; if (R && R[1] || out.ago) delete out.on; }
